@@ -145,6 +145,13 @@
     .calc-line-total { margin-top:8px; color:var(--green); font-weight:bold; font-size:0.85rem; }
     .calc-choice { display:block; width:100%; text-align:left; background:#15263a; color:#fff; border:1px solid var(--border); border-radius:4px; padding:9px; margin:4px 0; cursor:pointer; }
     .calc-remove { width:auto; background:none; border:1px solid var(--orange); color:var(--orange); border-radius:4px; padding:5px 7px; cursor:pointer; }
+    .lookup-result { margin-top:12px; padding:14px; border:1px solid var(--toks-yellow); border-radius:8px; background:#0d1b2b; }
+    .lookup-result-name { color:var(--toks-yellow); font-weight:bold; font-size:0.95rem; }
+    .lookup-result-price { color:#fff; font-size:1.35rem; font-weight:bold; margin:8px 0 4px; }
+    .lookup-result-total { color:var(--green); font-weight:bold; margin-top:12px; }
+    .lookup-calc { margin-top:12px; }
+    .lookup-calc > summary { cursor:pointer; color:var(--blue); font-size:0.8rem; font-weight:bold; }
+    .calc-saved > summary { cursor:pointer; color:var(--toks-yellow); background:#0f172a; border:1px solid var(--border); border-radius:6px; padding:12px; font-weight:bold; margin-bottom:12px; }
     .material-overlay { display:none; position:fixed; inset:0; z-index:110; background:rgba(0,0,0,.85); padding:15px; overflow:auto; }
     .material-dialog { max-width:620px; margin:45px auto; background:#0a1420; border:2px solid var(--toks-yellow); border-radius:8px; padding:16px; }
     .material-entry-box { margin:14px 0; padding:12px; border:1px solid var(--border); border-radius:6px; background:#0d1b2b; }
@@ -202,7 +209,7 @@
     <div class="tab" id="tab-quotes">TEKLİFLER</div>
     <div class="tab" id="tab-archive">ARŞİV</div>
     <div class="tab" id="tab-stock">STOK</div>
-    <div class="tab" id="tab-calc">FİŞ HESABI</div>
+    <div class="tab" id="tab-calc">FİYAT BAK</div>
     <div class="tab" id="tab-budget">BÜTÇE</div>
   </div>
 
@@ -370,6 +377,28 @@
 
   <div id="view-calc" style="display:none;">
     <div class="input-panel">
+      <div class="modal-title">MALZEME FİYATI BAK</div>
+      <div class="form-note">A4 fişini yazarken malzemeyi ara ve birim satış fiyatını gör. İstersen miktar ve kur girip TL karşılığını da hesapla. Bu ekran hiçbir kaydı değiştirmez.</div>
+      <label class="field-label" for="lookupSearch">MALZEME ARA</label>
+      <input type="search" id="lookupSearch" autocomplete="off" placeholder="ÖRN. MAKARA, BRANDA TOKASI">
+      <div id="lookupChoices"></div>
+      <div id="lookupResult" class="lookup-result" style="display:none;">
+        <div id="lookupName" class="lookup-result-name"></div>
+        <div id="lookupPrice" class="lookup-result-price"></div>
+        <div id="lookupSource" class="form-note"></div>
+        <details id="lookupCalcDetails" class="lookup-calc">
+          <summary>İSTEĞE BAĞLI: MİKTAR VE KURLA HESAPLA</summary>
+        <div id="lookupMath" class="calc-grid">
+          <div><label class="field-label" for="lookupQty">MİKTAR</label><input type="text" inputmode="decimal" id="lookupQty" value="1"></div>
+          <div id="lookupRateWrap" style="display:none;"><label class="field-label" id="lookupRateLabel" for="lookupRate">KUR</label><input type="text" inputmode="decimal" id="lookupRate" placeholder="1 € KAÇ ₺?"></div>
+        </div>
+        <div id="lookupTotal" class="lookup-result-total"></div>
+        </details>
+      </div>
+    </div>
+    <details id="calcSavedDetails" class="calc-saved">
+      <summary>KAYITLI FİŞ HESAPLARINI AÇ</summary>
+    <div class="input-panel">
       <div class="modal-title">FİŞ KALEM HESABI</div>
       <div class="form-note">Malzeme fiyatını listeden bul, miktarı ve fiş kurunu gir. Hesap seçilen fişte saklanır. İşin toplam fiyatı, bütçe ve stok kullanımı bu hesapla değişmez.</div>
       <label class="field-label" for="calcJobSearch">FİŞ / PLAKA / FİRMA ARA</label>
@@ -408,6 +437,7 @@
         <button class="btn" id="calcSaveBtn">HESABI FİŞE KAYDET</button>
       </div>
     </div>
+    </details>
   </div>
 
   <div id="view-budget" style="display:none;">
@@ -505,6 +535,8 @@
     let budgetBusiness = 'TOKS';
     let currentEuroRate = null;   // Kur bilinmiyorsa null kalır, ASLA 1 varsayılmaz
     let currentEuroRateFresh = false;
+    let lookupPickedId = null;
+    const lookupRates = { EUR: '', USD: '' };
     let calcJobId = null;
     let calcPickedId = null;
     let calcDraft = null;
@@ -594,6 +626,13 @@
       currentEuroRate = rate;
       currentEuroRateFresh = !stale;
       document.getElementById('euro-rate').innerText = "€1 = " + rate.toFixed(2) + " ₺" + (stale ? " (son bilinen)" : "");
+      if (!stale && !lookupRates.EUR) {
+        lookupRates.EUR = rate.toFixed(4);
+        if (lookupPickedId && stockPrice(lookupPickedId)?.currency === 'EUR') {
+          document.getElementById('lookupRate').value = lookupRates.EUR;
+          updateQuickLookupTotal();
+        }
+      }
       if (!stale && calcDraft && calcDraft.date === todayISO() && !calcDraft.eurRate && !calcDraft.lines.length) {
         calcDraft.eurRate = rate.toFixed(4);
         calcRateSuggested = true;
@@ -744,7 +783,11 @@
         else renderTrash();
       }
       else if (currentTab === 'stock') renderStock();
-      else if (currentTab === 'calc') renderCalcJobChoices();
+      else if (currentTab === 'calc') {
+        renderQuickLookupChoices();
+        renderQuickLookupSelection();
+        renderCalcJobChoices();
+      }
       else if (currentTab === 'budget') {
         if (budgetMode === 'jobs') renderBudget();
         else renderQuoteAnalytics();
@@ -1556,6 +1599,80 @@
       return `${amount} ${symbol} / ${unit}`;
     }
 
+    function renderQuickLookupChoices() {
+      const query = document.getElementById('lookupSearch').value.trim();
+      const chosen = lookupPickedId && materialMeta(lookupPickedId);
+      const list = document.getElementById('lookupChoices');
+      if (!query || (chosen && materialKey(query) === materialKey(chosen.name))) { list.innerHTML = ''; return; }
+      const matches = matchingMaterials(query, 12);
+      list.innerHTML = matches.map(item => `<button class="calc-choice" data-lookup-material="${esc(item.id)}">${esc(item.name)} • ${esc(quickPriceLabel(item))}</button>`).join('')
+        || '<div class="form-note">Malzeme bulunamadı.</div>';
+    }
+
+    function quickPriceLabel(item) {
+      const price = stockPrice(item.id);
+      if (!price) return 'FİYAT GİRİLMEMİŞ';
+      const amount = Number(price.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+      return `${amount} ${{ EUR: '€', TRY: '₺', USD: '$' }[price.currency]} / ${item.unit}`;
+    }
+
+    function selectQuickLookup(id) {
+      const item = allMaterials().find(material => material.id === id);
+      if (!item) return;
+      lookupPickedId = id;
+      document.getElementById('lookupSearch').value = item.name;
+      document.getElementById('lookupChoices').innerHTML = '';
+      document.getElementById('lookupQty').value = '1';
+      const price = stockPrice(id);
+      document.getElementById('lookupRate').value = price && price.currency !== 'TRY' ? lookupRates[price.currency] || '' : '';
+      renderQuickLookupSelection();
+    }
+
+    function renderQuickLookupSelection() {
+      const item = lookupPickedId && allMaterials().find(material => material.id === lookupPickedId);
+      const result = document.getElementById('lookupResult');
+      if (!item) { result.style.display = 'none'; return; }
+      result.style.display = 'block';
+      document.getElementById('lookupName').textContent = item.name;
+      const price = stockPrice(item.id);
+      document.getElementById('lookupPrice').textContent = quickPriceLabel(item);
+      document.getElementById('lookupSource').textContent = !price ? 'Bu malzemenin satış fiyatı kayıtlı değil.'
+        : price.source === 'manual' ? 'Stok bölümünde kaydedilen satış fiyatı.' : '27.02.2026 tarihli satış fiyatı listesi.';
+      document.getElementById('lookupMath').style.display = price ? 'grid' : 'none';
+      document.getElementById('lookupCalcDetails').style.display = price ? 'block' : 'none';
+      const foreign = price && price.currency !== 'TRY';
+      document.getElementById('lookupRateWrap').style.display = foreign ? 'block' : 'none';
+      if (foreign) {
+        const symbol = price.currency === 'EUR' ? '€' : '$';
+        document.getElementById('lookupRateLabel').textContent = `1 ${symbol} KAÇ ₺?`;
+        document.getElementById('lookupRate').placeholder = `1 ${symbol} KAÇ ₺?`;
+      }
+      updateQuickLookupTotal();
+    }
+
+    function updateQuickLookupTotal() {
+      const price = lookupPickedId && stockPrice(lookupPickedId);
+      const output = document.getElementById('lookupTotal');
+      if (!price) { output.textContent = ''; return; }
+      const qty = parseDecimalInput(document.getElementById('lookupQty').value);
+      if (!(qty > 0 && qty <= 1000000)) { output.textContent = 'Geçerli miktar girin.'; return; }
+      const native = qty * price.amount;
+      if (!Number.isFinite(native)) { output.textContent = 'Tutar hesaplanamadı.'; return; }
+      const qtyText = qty.toLocaleString('tr-TR', { maximumFractionDigits: 6 });
+      if (price.currency === 'TRY') {
+        output.textContent = `${qtyText} × ${quickPriceLabel(materialMeta(lookupPickedId))} = ${calcMoney(Math.round(native * 100) / 100, 'TRY')}`;
+        return;
+      }
+      const rate = parseDecimalInput(document.getElementById('lookupRate').value);
+      const subtotal = native.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+      if (!(rate > 0 && rate <= 1000000)) {
+        output.textContent = `Ara toplam: ${subtotal} ${price.currency === 'EUR' ? '€' : '$'}. TL karşılığı için kur girin.`;
+        return;
+      }
+      const rateText = rate.toLocaleString('tr-TR', { maximumFractionDigits: 6 });
+      output.textContent = `${subtotal} ${price.currency === 'EUR' ? '€' : '$'} × ${rateText} ₺ = ${calcMoney(Math.round(native * rate * 100) / 100, 'TRY')}`;
+    }
+
     // Fiş hesabı iş fiyatından, bütçeden ve stok hareketlerinden ayrı tutulur.
     function calcMoney(amount, currency) {
       return Number(amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
@@ -1762,7 +1879,10 @@
     }
 
     function openCalcForJob(id) {
-      if (selectCalcJob(id)) switchTab('calc');
+      if (selectCalcJob(id)) {
+        document.getElementById('calcSavedDetails').open = true;
+        switchTab('calc');
+      }
     }
 
     function stockPriceHistoryLabel(entry) {
@@ -2360,7 +2480,10 @@
     document.getElementById('tab-quotes').addEventListener('click', () => switchTab('quotes'));
     document.getElementById('tab-archive').addEventListener('click', () => switchTab('archive'));
     document.getElementById('tab-stock').addEventListener('click', () => switchTab('stock'));
-    document.getElementById('tab-calc').addEventListener('click', () => switchTab('calc'));
+    document.getElementById('tab-calc').addEventListener('click', () => {
+      document.getElementById('calcSavedDetails').open = false;
+      switchTab('calc');
+    });
     document.getElementById('tab-budget').addEventListener('click', () => switchTab('budget'));
     document.getElementById('archiveJobsTab').addEventListener('click', () => switchArchiveMode('jobs'));
     document.getElementById('archiveQuotesTab').addEventListener('click', () => switchArchiveMode('quotes'));
@@ -2442,6 +2565,21 @@
       button.disabled = true;
       const action = button.dataset.stockAct === 'opening' ? saveStockOpening : addStockReceipt;
       action(button.dataset.id, input.value).finally(() => { button.disabled = false; });
+    });
+    document.getElementById('lookupSearch').addEventListener('input', () => {
+      lookupPickedId = null;
+      document.getElementById('lookupResult').style.display = 'none';
+      renderQuickLookupChoices();
+    });
+    document.getElementById('lookupChoices').addEventListener('click', e => {
+      const button = e.target.closest('[data-lookup-material]');
+      if (button) selectQuickLookup(button.dataset.lookupMaterial);
+    });
+    document.getElementById('lookupQty').addEventListener('input', updateQuickLookupTotal);
+    document.getElementById('lookupRate').addEventListener('input', e => {
+      const price = lookupPickedId && stockPrice(lookupPickedId);
+      if (price && price.currency !== 'TRY') lookupRates[price.currency] = e.target.value;
+      updateQuickLookupTotal();
     });
     document.getElementById('calcJobSearch').addEventListener('input', renderCalcJobChoices);
     document.getElementById('calcJobChoices').addEventListener('click', e => {
