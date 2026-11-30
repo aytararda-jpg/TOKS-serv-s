@@ -5,7 +5,7 @@ const script=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</scrip
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 const elements=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,innerHTML:'',innerText:'',textContent:'',style:{},disabled:false,classList:{toggle(){}},addEventListener(){},querySelectorAll(){return []},getContext(){return {}},focus(){}}]));
 elements.jobBusiness.value='TOKS'; elements.quoteBusiness.value='TOKS';
-const data={toks_jobs:{old:{firm:'SERVİS FİRMA',plate:'34 OLD',task:'TAMİR',price:'1000.00 ₺ (KDV Dahil)',currency:'TRY',status:3,history:{finished:'01.10.2026'}}},toks_inventory:{},toks_quotes:{
+const data={toks_jobs:{old:{firm:'SERVİS FİRMA',plate:'34 OLD',task:'TAMİR',price:'1000.00 ₺ (KDV Dahil)',currency:'TRY',status:3,history:{finished:'01.10.2026'}}},toks_inventory:{},toks_settings:{panamaRepair:{multiplier:7,updatedAt:1}},toks_quotes:{
  q1:{firm:'DENEME FİRMA',plate:'34 TEST 01',task:'BRANDA',basePrice:1000,currency:'TRY',quoteDate:'2026-10-12',followUpDate:'2026-10-13',status:'pending',createdAt:1},
  q2:{firm:'BAŞKA FİRMA',plate:'35 TEST 02',task:'YENİ BRANDA',basePrice:500,currency:'EUR',exchangeRateAtQuote:50,quoteDate:'2026-10-11',followUpDate:'',status:'rejected',createdAt:2},
  q3:{firm:'ÜÇÜNCÜ FİRMA',plate:'41 TEST 03',task:'KAPAK',basePrice:2000,currency:'TRY',business:'KAYATAR',quoteDate:'2026-10-10',followUpDate:'',status:'accepted',createdAt:3}
@@ -36,6 +36,7 @@ const run=s=>vm.runInContext(s,context);
 (async()=>{
  assert.equal(firebaseRules['.read'],false);
  assert.equal(firebaseRules.toks_inventory['$materialId']['.write'],firebaseRules.toks_jobs['$jobId']['.write']);
+ assert.equal(firebaseRules.toks_settings.panamaRepair['.write'],firebaseRules.toks_jobs['$jobId']['.write']);
  assert.equal(run('Object.keys(STOCK_PRICE_CATALOG).length'),208);
  assert.equal(run('stockPrice("xlsm_3").currency'),'EUR');
  assert.equal(run('stockPrice("xlsm_3").amount'),860);
@@ -76,6 +77,49 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(elements.lookupPrice.textContent,'FİYAT GİRİLMEMİŞ');
  assert.equal(elements.lookupMath.style.display,'none');
  assert.equal(elements.lookupCalcDetails.style.display,'none');
+ assert.equal(Object.keys(data.toks_jobs).length,jobCountBeforeLookup);
+ const repairExample=run('calculatePanamaRepair(120,15,1,540/9.70,7)');
+ assert.ok(Math.abs(repairExample.squareMeters-0.18)<1e-10);
+ assert.ok(Math.abs(repairExample.unitPriceTL-540)<1e-8);
+ assert.ok(Math.abs(repairExample.materialEach-97.2)<1e-8);
+ assert.ok(Math.abs(repairExample.piecePrice-680.4)<1e-8);
+ assert.ok(Math.abs(repairExample.totalPrice-680.4)<1e-8);
+ assert.equal(run('repairMultiplier'),7);
+ const minimum=run('calculatePanamaRepair(10,10,3,50,7)');
+ assert.equal(minimum.piecePrice,120);
+ assert.equal(minimum.totalPrice,360);
+ assert.equal(run('calculatePanamaRepair(120,15,"1,5",50,7)'),null);
+ Object.assign(elements.repairWidth,{value:'120'});
+ Object.assign(elements.repairHeight,{value:'15'});
+ Object.assign(elements.repairQuantity,{value:'2'});
+ Object.assign(elements.repairEuroRate,{value:String(540/9.70)});
+ run('renderPanamaRepair()');
+ assert.match(elements.repairArea.textContent,/0,18 m²/);
+ assert.match(elements.repairMaterialEach.textContent,/97,20 ₺/);
+ assert.match(elements.repairMaterialTotal.textContent,/194,40 ₺/);
+ assert.equal(elements.repairQuantityResult.textContent,'2');
+ assert.match(elements.repairSuggestedTotal.textContent,/1\.360,80 ₺/);
+ assert.equal(elements.repairSaleTotal.value,'1360,80');
+ elements.repairSaleTotal.value='1500';
+ run('repairManualEdited = true; renderPanamaSaleMessage()');
+ assert.match(elements.repairSaleMessage.textContent,/1\.500,00 ₺/);
+ elements.repairSaleTotal.value='200';
+ run('renderPanamaSaleMessage()');
+ assert.match(elements.repairSaleMessage.textContent,/minimumun altında/);
+ run('repairManualEdited = false; renderPanamaRepair()');
+ assert.equal(elements.repairSaleTotal.value,'1360,80');
+ elements.repairFactorInput.value='8';
+ await run('savePanamaFactor()');
+ assert.equal(data.toks_settings.panamaRepair.multiplier,8);
+ assert.equal(savedLocal.toks_panama_repair_factor_shared_cache,'8');
+ assert.match(elements.repairSuggestedTotal.textContent,/1\.555,20 ₺/);
+ elements.repairSaleTotal.value='1600';
+ run('repairManualEdited = true; renderPanamaSaleMessage()');
+ data.toks_settings.panamaRepair.multiplier=7;
+ emit();
+ assert.equal(run('repairMultiplier'),7);
+ assert.equal(elements.repairSaleTotal.value,'1600');
+ assert.match(elements.repairSuggestedTotal.textContent,/1\.360,80 ₺/);
  assert.equal(Object.keys(data.toks_jobs).length,jobCountBeforeLookup);
  assert.match(html, /input type="text" inputmode="numeric"[^>]*id="receipt"/);
  assert.match(html, /input type="text" inputmode="decimal" id="price"/);
@@ -419,5 +463,5 @@ const run=s=>vm.runInContext(s,context);
  assert.match(elements.trashCount.textContent,/Çöp kutusu boş/);
  assert.match(confirmations.at(-1),/nakit kaydı da bütçeden kalkacak/);
  assert.deepEqual(alerts,[]);
- console.log('PASS: budgets, quotes, stock, quick price lookup, receipt calculator, trash');
+ console.log('PASS: Panama repair pricing, budgets, quotes, stock, lookup, receipt calculator, trash');
 })().catch(e=>{console.error(e);process.exitCode=1});

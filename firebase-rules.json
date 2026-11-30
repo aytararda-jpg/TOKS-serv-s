@@ -49,6 +49,16 @@
         "$other": { ".validate": true }
       }
     },
+    "toks_settings": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      "panamaRepair": {
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['multiplier','updatedAt'])",
+        "multiplier": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000" },
+        "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+        "$other": { ".validate": false }
+      }
+    },
     "staff": {
       ".read": "auth != null",
       ".write": false

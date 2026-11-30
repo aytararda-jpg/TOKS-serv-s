@@ -152,6 +152,9 @@
     .lookup-calc { margin-top:12px; }
     .lookup-calc > summary { cursor:pointer; color:var(--blue); font-size:0.8rem; font-weight:bold; }
     .calc-saved > summary { cursor:pointer; color:var(--toks-yellow); background:#0f172a; border:1px solid var(--border); border-radius:6px; padding:12px; font-weight:bold; margin-bottom:12px; }
+    .repair-settings { margin-top:16px; border-top:1px solid var(--border); padding-top:12px; }
+    .repair-settings > summary { cursor:pointer; color:var(--blue); font-size:0.78rem; font-weight:bold; }
+    .repair-sale-input { color:var(--green); font-size:1.2rem; font-weight:bold; }
     .material-overlay { display:none; position:fixed; inset:0; z-index:110; background:rgba(0,0,0,.85); padding:15px; overflow:auto; }
     .material-dialog { max-width:620px; margin:45px auto; background:#0a1420; border:2px solid var(--toks-yellow); border-radius:8px; padding:16px; }
     .material-entry-box { margin:14px 0; padding:12px; border:1px solid var(--border); border-radius:6px; background:#0d1b2b; }
@@ -396,6 +399,41 @@
         </details>
       </div>
     </div>
+    <div class="input-panel">
+      <div class="modal-title">900 GR PANAMA BRANDA TAMİR HESABI</div>
+      <div class="form-note">Parça ölçüsünü santimetreyle gir. M² fiyatı 9,70 €, minimum satış fiyatı parça başına 120 ₺.</div>
+      <div class="calc-grid">
+        <div><label class="field-label" for="repairWidth">EN (CM)</label><input type="text" inputmode="decimal" id="repairWidth" placeholder="ÖRN. 120"></div>
+        <div><label class="field-label" for="repairHeight">BOY (CM)</label><input type="text" inputmode="decimal" id="repairHeight" placeholder="ÖRN. 15"></div>
+        <div><label class="field-label" for="repairQuantity">ADET</label><input type="text" inputmode="numeric" pattern="[0-9]*" id="repairQuantity" value="1"></div>
+        <div><label class="field-label" for="repairEuroRate">EURO KURU (₺)</label><input type="text" inputmode="decimal" id="repairEuroRate" placeholder="1 € KAÇ ₺?"></div>
+      </div>
+      <div id="repairRateNote" class="form-note">Euro kurunu gir veya güncel kurun yüklenmesini bekle.</div>
+      <div id="repairMessage" class="form-note" role="status">Hesap için en, boy, adet ve kur gir.</div>
+      <div id="repairResult" style="display:none;">
+        <div class="quote-stat-grid">
+          <div class="quote-stat">PARÇA ALANI<strong id="repairArea"></strong></div>
+          <div class="quote-stat">MALZEME BEDELİ / PARÇA<strong id="repairMaterialEach"></strong></div>
+          <div class="quote-stat">ADET<strong id="repairQuantityResult"></strong></div>
+          <div class="quote-stat">MALZEME BEDELİ / TOPLAM<strong id="repairMaterialTotal"></strong></div>
+        </div>
+        <div class="material-line"><span>M² birim fiyatı</span><strong id="repairUnitPriceTL"></strong></div>
+        <div class="material-line"><span>Satış katsayısı</span><strong id="repairFactorDisplay"></strong></div>
+        <div class="material-line"><span>Önerilen satış / parça</span><strong id="repairPiecePrice"></strong></div>
+        <div class="budget-total">ÖNERİLEN TOPLAM: <span id="repairSuggestedTotal"></span></div>
+        <label class="field-label" for="repairSaleTotal">SATIŞ FİYATI (TOPLAM, GEREKİRSE DÜZENLE)</label>
+        <input type="text" inputmode="decimal" id="repairSaleTotal" class="repair-sale-input" aria-label="Manuel düzenlenebilir toplam satış fiyatı">
+        <div id="repairSaleMessage" class="form-note"></div>
+        <button class="btn" id="repairResetSale" style="background:#1e293b; color:#fff;">HESAPLANAN FİYATI GERİ AL</button>
+      </div>
+      <details class="repair-settings" id="repairSettings">
+        <summary>AYARLAR • SATIŞ KATSAYISI: <span id="repairFactorSummary">7</span></summary>
+        <label class="field-label" for="repairFactorInput">TAMİR SATIŞ KATSAYISI</label>
+        <input type="text" inputmode="decimal" id="repairFactorInput" value="7">
+        <button class="btn" id="repairSaveFactor">KATSAYIYI KAYDET</button>
+        <div id="repairSettingsMessage" class="form-note" role="status">Ortak ayar yükleniyor...</div>
+      </details>
+    </div>
     <details id="calcSavedDetails" class="calc-saved">
       <summary>KAYITLI FİŞ HESAPLARINI AÇ</summary>
     <div class="input-panel">
@@ -535,6 +573,17 @@
     let budgetBusiness = 'TOKS';
     let currentEuroRate = null;   // Kur bilinmiyorsa null kalır, ASLA 1 varsayılmaz
     let currentEuroRateFresh = false;
+    const REPAIR_FACTOR_KEY = 'toks_panama_repair_factor_shared_cache';
+    let repairMultiplier = 7;
+    let repairManualEdited = false;
+    let repairSettingsLoaded = false;
+    let settingsDb = null;
+    try {
+      const savedFactor = parseDecimalInput(localStorage.getItem(REPAIR_FACTOR_KEY));
+      if (Number.isFinite(savedFactor) && savedFactor > 0 && savedFactor <= 1000) repairMultiplier = savedFactor;
+    } catch (e) { /* localStorage kapalı olabilir */ }
+    document.getElementById('repairFactorInput').value = String(repairMultiplier);
+    document.getElementById('repairFactorSummary').textContent = String(repairMultiplier);
     let lookupPickedId = null;
     const lookupRates = { EUR: '', USD: '' };
     let calcJobId = null;
@@ -626,6 +675,12 @@
       currentEuroRate = rate;
       currentEuroRateFresh = !stale;
       document.getElementById('euro-rate').innerText = "€1 = " + rate.toFixed(2) + " ₺" + (stale ? " (son bilinen)" : "");
+      const repairRateInput = document.getElementById('repairEuroRate');
+      if (!stale && !repairRateInput.value) {
+        repairRateInput.value = rate.toFixed(4);
+        document.getElementById('repairRateNote').textContent = 'Güncel Euro kuru önerildi; fişte kullandığın kuru değiştirebilirsin.';
+        renderPanamaRepair();
+      }
       if (!stale && !lookupRates.EUR) {
         lookupRates.EUR = rate.toFixed(4);
         if (lookupPickedId && stockPrice(lookupPickedId)?.currency === 'EUR') {
@@ -690,6 +745,7 @@
         inventory = {};
         quotesLoaded = false;
         inventoryLoaded = false;
+        repairSettingsLoaded = false;
         closeMaterialDialog();
         return;
       }
@@ -703,6 +759,7 @@
       db = rootDb.child('toks_jobs');
       quotesDb = rootDb.child('toks_quotes');
       inventoryDb = rootDb.child('toks_inventory');
+      settingsDb = rootDb.child('toks_settings').child('panamaRepair');
       db.on('value', snapshot => {
         const raw = snapshot.val() || {};
         // Hem eski dizi anahtarlarını ("0".."61") hem yeni push anahtarlarını okur.
@@ -734,6 +791,20 @@
         inventoryLoaded = false;
         inventoryError = 'Stok verilerine erişilemedi. Firebase yetkilerini kontrol edin.';
         renderAll();
+      });
+      settingsDb.on('value', snapshot => {
+        const saved = snapshot.val() || {};
+        const factor = Number(saved.multiplier);
+        repairMultiplier = Number.isFinite(factor) && factor > 0 && factor <= 1000 ? factor : 7;
+        repairSettingsLoaded = true;
+        document.getElementById('repairFactorInput').value = String(repairMultiplier).replace('.', ',');
+        document.getElementById('repairFactorSummary').textContent = String(repairMultiplier).replace('.', ',');
+        document.getElementById('repairSettingsMessage').textContent = 'Bu katsayı tüm personel cihazlarında ortaktır.';
+        try { localStorage.setItem(REPAIR_FACTOR_KEY, String(repairMultiplier)); } catch (e) {}
+        renderPanamaRepair();
+      }, () => {
+        repairSettingsLoaded = false;
+        document.getElementById('repairSettingsMessage').textContent = 'Ortak ayar alınamadı. Son bilinen katsayı gösteriliyor; ayarı kaydetmek için bağlantı ve yetki gerekli.';
       });
       resetQuoteForm();
     });
@@ -786,6 +857,7 @@
       else if (currentTab === 'calc') {
         renderQuickLookupChoices();
         renderQuickLookupSelection();
+        renderPanamaRepair();
         renderCalcJobChoices();
       }
       else if (currentTab === 'budget') {
@@ -1671,6 +1743,97 @@
       }
       const rateText = rate.toLocaleString('tr-TR', { maximumFractionDigits: 6 });
       output.textContent = `${subtotal} ${price.currency === 'EUR' ? '€' : '$'} × ${rateText} ₺ = ${calcMoney(Math.round(native * rate * 100) / 100, 'TRY')}`;
+    }
+
+    function calculatePanamaRepair(widthValue, heightValue, quantityValue, rateValue, factor = repairMultiplier) {
+      const widthCm = parseDecimalInput(widthValue);
+      const heightCm = parseDecimalInput(heightValue);
+      const rate = parseDecimalInput(rateValue);
+      const quantityText = String(quantityValue || '').trim();
+      const quantity = /^\d+$/.test(quantityText) ? Number(quantityText) : NaN;
+      if (!(widthCm > 0 && widthCm <= 100000) || !(heightCm > 0 && heightCm <= 100000)
+          || !Number.isSafeInteger(quantity) || !(quantity >= 1 && quantity <= 100000)
+          || !(rate > 0 && rate <= 1000000) || !(factor > 0 && factor <= 1000)) return null;
+      const squareMeters = widthCm * heightCm / 10000;
+      const unitPriceTL = 9.70 * rate;
+      const materialEach = squareMeters * unitPriceTL;
+      const piecePrice = Math.max(120, materialEach * factor);
+      const totalPrice = piecePrice * quantity;
+      return { squareMeters, unitPriceTL, materialEach, materialTotal: materialEach * quantity,
+        quantity, piecePrice, totalPrice };
+    }
+
+    function renderPanamaSaleMessage() {
+      const field = document.getElementById('repairSaleTotal');
+      const message = document.getElementById('repairSaleMessage');
+      const entered = parseDecimalInput(field.value);
+      if (!(entered > 0 && entered <= 1000000000)) {
+        message.textContent = 'Toplam satış fiyatı için geçerli TL tutarı gir.';
+        message.style.color = 'var(--red)';
+        return;
+      }
+      const quantity = Number(document.getElementById('repairQuantity').value);
+      if (repairManualEdited && Number.isInteger(quantity) && entered < 120 * quantity) {
+        message.textContent = `Manuel toplam, ${quantity} parça için ${calcMoney(120 * quantity, 'TRY')} minimumun altında.`;
+        message.style.color = 'var(--red)';
+        return;
+      }
+      message.textContent = repairManualEdited
+        ? `Manuel toplam satış fiyatı: ${calcMoney(entered, 'TRY')}`
+        : 'Hesaplanan toplam satış fiyatı; gerekirse üstteki tutarı değiştirebilirsin.';
+      message.style.color = repairManualEdited ? 'var(--toks-yellow)' : '#94a3b8';
+    }
+
+    function renderPanamaRepair() {
+      const result = calculatePanamaRepair(
+        document.getElementById('repairWidth').value,
+        document.getElementById('repairHeight').value,
+        document.getElementById('repairQuantity').value,
+        document.getElementById('repairEuroRate').value
+      );
+      const panel = document.getElementById('repairResult');
+      if (!result) {
+        panel.style.display = 'none';
+        document.getElementById('repairMessage').textContent = 'Hesap için geçerli en, boy, tam adet ve Euro kuru gir.';
+        return;
+      }
+      panel.style.display = 'block';
+      document.getElementById('repairMessage').textContent = result.piecePrice === 120
+        ? 'Bu ölçüde parça başına minimum 120 ₺ satış fiyatı uygulandı.'
+        : 'Parça başına minimum 120 ₺ sınırı kontrol edildi.';
+      document.getElementById('repairArea').textContent = `${result.squareMeters.toLocaleString('tr-TR', { maximumFractionDigits: 6 })} m² / parça`;
+      document.getElementById('repairUnitPriceTL').textContent = `${calcMoney(result.unitPriceTL, 'TRY')} / m²`;
+      document.getElementById('repairMaterialEach').textContent = calcMoney(result.materialEach, 'TRY');
+      document.getElementById('repairMaterialTotal').textContent = calcMoney(result.materialTotal, 'TRY');
+      document.getElementById('repairQuantityResult').textContent = String(result.quantity);
+      document.getElementById('repairFactorDisplay').textContent = String(repairMultiplier).replace('.', ',');
+      document.getElementById('repairPiecePrice').textContent = calcMoney(result.piecePrice, 'TRY');
+      document.getElementById('repairSuggestedTotal').textContent = calcMoney(result.totalPrice, 'TRY');
+      if (!repairManualEdited) document.getElementById('repairSaleTotal').value = result.totalPrice.toFixed(2).replace('.', ',');
+      renderPanamaSaleMessage();
+    }
+
+    async function savePanamaFactor() {
+      const value = parseDecimalInput(document.getElementById('repairFactorInput').value);
+      const message = document.getElementById('repairSettingsMessage');
+      if (!(value > 0 && value <= 1000)) {
+        message.textContent = '0’dan büyük, geçerli bir katsayı gir.';
+        return;
+      }
+      if (!settingsDb || !repairSettingsLoaded) {
+        message.textContent = 'Ortak ayar bağlantısı hazır değil; katsayı kaydedilemedi.';
+        return;
+      }
+      const button = document.getElementById('repairSaveFactor');
+      button.disabled = true;
+      try {
+        await settingsDb.update({ multiplier: value, updatedAt: Date.now() });
+        message.textContent = 'Katsayı tüm cihazlar için kaydedildi.';
+      } catch (e) {
+        message.textContent = 'Katsayı kaydedilemedi. Bağlantı ve Firebase yetkilerini kontrol et.';
+      } finally {
+        button.disabled = false;
+      }
     }
 
     // Fiş hesabı iş fiyatından, bütçeden ve stok hareketlerinden ayrı tutulur.
@@ -2581,6 +2744,22 @@
       if (price && price.currency !== 'TRY') lookupRates[price.currency] = e.target.value;
       updateQuickLookupTotal();
     });
+    for (const id of ['repairWidth','repairHeight','repairQuantity','repairEuroRate']) {
+      document.getElementById(id).addEventListener('input', () => {
+        repairManualEdited = false;
+        if (id === 'repairEuroRate') document.getElementById('repairRateNote').textContent = 'Bu hesapta girdiğin Euro kuru kullanılıyor.';
+        renderPanamaRepair();
+      });
+    }
+    document.getElementById('repairSaleTotal').addEventListener('input', () => {
+      repairManualEdited = true;
+      renderPanamaSaleMessage();
+    });
+    document.getElementById('repairResetSale').addEventListener('click', () => {
+      repairManualEdited = false;
+      renderPanamaRepair();
+    });
+    document.getElementById('repairSaveFactor').addEventListener('click', savePanamaFactor);
     document.getElementById('calcJobSearch').addEventListener('input', renderCalcJobChoices);
     document.getElementById('calcJobChoices').addEventListener('click', e => {
       const button = e.target.closest('[data-calc-job]');
