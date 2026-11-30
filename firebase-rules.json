@@ -53,7 +53,8 @@
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
       "panamaRepair": {
         ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
-        ".validate": "newData.hasChildren(['multiplier','updatedAt'])",
+        ".validate": "newData.hasChildren(['saleEurPerM2','updatedAt'])",
+        "saleEurPerM2": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000" },
         "multiplier": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000" },
         "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
         "$other": { ".validate": false }

@@ -404,7 +404,7 @@
     </div>
     <div class="input-panel">
       <div class="modal-title">900 GR PANAMA BRANDA TAMİR HESABI</div>
-      <div class="form-note">Parça ölçüsünü santimetreyle gir. M² fiyatı 9,70 €, minimum satış fiyatı parça başına 120 ₺.</div>
+      <div class="form-note">Parça ölçüsünü santimetreyle gir. Malzeme 9,70 €/m²; satış tarifesi aşağıdaki ortak ayardan değişebilir. Minimum satış parça başına 120 ₺.</div>
       <div class="calc-grid">
         <div><label class="field-label" for="repairWidth">EN (CM)</label><input type="text" inputmode="decimal" id="repairWidth" placeholder="ÖRN. 120"></div>
         <div><label class="field-label" for="repairHeight">BOY (CM)</label><input type="text" inputmode="decimal" id="repairHeight" placeholder="ÖRN. 15"></div>
@@ -420,8 +420,9 @@
           <div class="quote-stat">ADET<strong id="repairQuantityResult"></strong></div>
           <div class="quote-stat">MALZEME BEDELİ / TOPLAM<strong id="repairMaterialTotal"></strong></div>
         </div>
-        <div class="material-line"><span>M² birim fiyatı</span><strong id="repairUnitPriceTL"></strong></div>
-        <div class="material-line"><span>Satış katsayısı</span><strong id="repairFactorDisplay"></strong></div>
+        <div class="material-line"><span>Malzeme m² fiyatı</span><strong id="repairUnitPriceTL"></strong></div>
+        <div class="material-line"><span>Satış tarifesi</span><strong id="repairSaleRateDisplay"></strong></div>
+        <div class="material-line"><span>Satış m² fiyatı</span><strong id="repairSaleUnitPriceTL"></strong></div>
         <div class="material-line"><span>Önerilen satış / parça</span><strong id="repairPiecePrice"></strong></div>
         <div class="budget-total">ÖNERİLEN TOPLAM: <span id="repairSuggestedTotal"></span></div>
         <label class="field-label" for="repairSaleTotal">SATIŞ FİYATI (TOPLAM, GEREKİRSE DÜZENLE)</label>
@@ -430,10 +431,10 @@
         <button class="btn" id="repairResetSale" style="background:#1e293b; color:#fff;">HESAPLANAN FİYATI GERİ AL</button>
       </div>
       <details class="repair-settings" id="repairSettings">
-        <summary>AYARLAR • SATIŞ KATSAYISI: <span id="repairFactorSummary">7</span></summary>
-        <label class="field-label" for="repairFactorInput">TAMİR SATIŞ KATSAYISI</label>
-        <input type="text" inputmode="decimal" id="repairFactorInput" value="7">
-        <button class="btn" id="repairSaveFactor">KATSAYIYI KAYDET</button>
+        <summary>AYARLAR • SATIŞ TARİFESİ: <span id="repairSaleRateSummary">63</span> €/m²</summary>
+        <label class="field-label" for="repairSaleRateInput">BRANDA TAMİR SATIŞ TARİFESİ (€/m²)</label>
+        <input type="text" inputmode="decimal" id="repairSaleRateInput" value="63">
+        <button class="btn" id="repairSaveSaleRate">TARİFEYİ KAYDET</button>
         <div id="repairSettingsMessage" class="form-note" role="status">Ortak ayar yükleniyor...</div>
       </details>
     </div>
@@ -562,7 +563,7 @@
             <div><label class="field-label" for="materialPatchRate">EURO KURU (₺)</label><input type="text" inputmode="decimal" id="materialPatchRate" placeholder="1 € KAÇ ₺?"></div>
           </div>
           <div id="materialPatchPreview" class="form-note" role="status">Ölçü ve Euro kuru girince fiyat burada görünecek.</div>
-          <div class="material-patch-formula">Formül: (en × boy ÷ 10.000) m² × 9,70 € × Euro kuru = parça malzemesi. Satış/parça = en az 120 ₺ veya malzeme × <span id="materialPatchFactor">7</span>. Toplam = satış/parça × adet.</div>
+          <div class="material-patch-formula">Formül: m² = en × boy ÷ 10.000. Malzeme/parça = m² × 9,70 € × kur. Satış/parça = en az 120 ₺ veya m² × <span id="materialPatchSaleRate">63</span> € × kur. Toplam = satış/parça × adet.</div>
         </div>
         <button class="btn" id="materialAddBtn">MALZEMEYİ FİŞE EKLE</button>
       </div>
@@ -587,17 +588,17 @@
     let budgetBusiness = 'TOKS';
     let currentEuroRate = null;   // Kur bilinmiyorsa null kalır, ASLA 1 varsayılmaz
     let currentEuroRateFresh = false;
-    const REPAIR_FACTOR_KEY = 'toks_panama_repair_factor_shared_cache';
-    let repairMultiplier = 7;
+    const REPAIR_SALE_RATE_KEY = 'toks_panama_repair_sale_eur_m2_shared_cache';
+    let repairSaleEurPerM2 = 63;
     let repairManualEdited = false;
     let repairSettingsLoaded = false;
     let settingsDb = null;
     try {
-      const savedFactor = parseDecimalInput(localStorage.getItem(REPAIR_FACTOR_KEY));
-      if (Number.isFinite(savedFactor) && savedFactor > 0 && savedFactor <= 1000) repairMultiplier = savedFactor;
+      const savedSaleRate = parseDecimalInput(localStorage.getItem(REPAIR_SALE_RATE_KEY));
+      if (Number.isFinite(savedSaleRate) && savedSaleRate > 0 && savedSaleRate <= 1000) repairSaleEurPerM2 = savedSaleRate;
     } catch (e) { /* localStorage kapalı olabilir */ }
-    document.getElementById('repairFactorInput').value = String(repairMultiplier);
-    document.getElementById('repairFactorSummary').textContent = String(repairMultiplier);
+    document.getElementById('repairSaleRateInput').value = String(repairSaleEurPerM2);
+    document.getElementById('repairSaleRateSummary').textContent = String(repairSaleEurPerM2);
     let lookupPickedId = null;
     const lookupRates = { EUR: '', USD: '' };
     let calcJobId = null;
@@ -814,18 +815,18 @@
       });
       settingsDb.on('value', snapshot => {
         const saved = snapshot.val() || {};
-        const factor = Number(saved.multiplier);
-        repairMultiplier = Number.isFinite(factor) && factor > 0 && factor <= 1000 ? factor : 7;
+        const saleRate = Number(saved.saleEurPerM2);
+        repairSaleEurPerM2 = Number.isFinite(saleRate) && saleRate > 0 && saleRate <= 1000 ? saleRate : 63;
         repairSettingsLoaded = true;
-        document.getElementById('repairFactorInput').value = String(repairMultiplier).replace('.', ',');
-        document.getElementById('repairFactorSummary').textContent = String(repairMultiplier).replace('.', ',');
-        document.getElementById('repairSettingsMessage').textContent = 'Bu katsayı tüm personel cihazlarında ortaktır.';
-        try { localStorage.setItem(REPAIR_FACTOR_KEY, String(repairMultiplier)); } catch (e) {}
+        document.getElementById('repairSaleRateInput').value = String(repairSaleEurPerM2).replace('.', ',');
+        document.getElementById('repairSaleRateSummary').textContent = String(repairSaleEurPerM2).replace('.', ',');
+        document.getElementById('repairSettingsMessage').textContent = 'Bu satış tarifesi tüm personel cihazlarında ortaktır.';
+        try { localStorage.setItem(REPAIR_SALE_RATE_KEY, String(repairSaleEurPerM2)); } catch (e) {}
         renderPanamaRepair();
         renderMaterialPatchPreview();
       }, () => {
         repairSettingsLoaded = false;
-        document.getElementById('repairSettingsMessage').textContent = 'Ortak ayar alınamadı. Son bilinen katsayı gösteriliyor; ayarı kaydetmek için bağlantı ve yetki gerekli.';
+        document.getElementById('repairSettingsMessage').textContent = 'Ortak ayar alınamadı. Son bilinen tarife gösteriliyor; ayarı kaydetmek için bağlantı ve yetki gerekli.';
       });
       resetQuoteForm();
     });
@@ -1767,7 +1768,7 @@
       output.textContent = `${subtotal} ${price.currency === 'EUR' ? '€' : '$'} × ${rateText} ₺ = ${calcMoney(Math.round(native * rate * 100) / 100, 'TRY')}`;
     }
 
-    function calculatePanamaRepair(widthValue, heightValue, quantityValue, rateValue, factor = repairMultiplier) {
+    function calculatePanamaRepair(widthValue, heightValue, quantityValue, rateValue, saleEurPerM2 = repairSaleEurPerM2) {
       const widthCm = parseDecimalInput(widthValue);
       const heightCm = parseDecimalInput(heightValue);
       const rate = parseDecimalInput(rateValue);
@@ -1775,14 +1776,15 @@
       const quantity = /^\d+$/.test(quantityText) ? Number(quantityText) : NaN;
       if (!(widthCm > 0 && widthCm <= 100000) || !(heightCm > 0 && heightCm <= 100000)
           || !Number.isSafeInteger(quantity) || !(quantity >= 1 && quantity <= 100000)
-          || !(rate > 0 && rate <= 1000000) || !(factor > 0 && factor <= 1000)) return null;
+          || !(rate > 0 && rate <= 1000000) || !(saleEurPerM2 > 0 && saleEurPerM2 <= 1000)) return null;
       const squareMeters = widthCm * heightCm / 10000;
       const unitPriceTL = 9.70 * rate;
       const materialEach = squareMeters * unitPriceTL;
-      const piecePrice = Math.max(120, materialEach * factor);
+      const saleUnitPriceTL = saleEurPerM2 * rate;
+      const piecePrice = Math.max(120, squareMeters * saleUnitPriceTL);
       const totalPrice = piecePrice * quantity;
       return { squareMeters, unitPriceTL, materialEach, materialTotal: materialEach * quantity,
-        quantity, piecePrice, totalPrice };
+        saleUnitPriceTL, quantity, piecePrice, totalPrice };
     }
 
     function renderPanamaSaleMessage() {
@@ -1828,31 +1830,32 @@
       document.getElementById('repairMaterialEach').textContent = calcMoney(result.materialEach, 'TRY');
       document.getElementById('repairMaterialTotal').textContent = calcMoney(result.materialTotal, 'TRY');
       document.getElementById('repairQuantityResult').textContent = String(result.quantity);
-      document.getElementById('repairFactorDisplay').textContent = String(repairMultiplier).replace('.', ',');
+      document.getElementById('repairSaleRateDisplay').textContent = `${String(repairSaleEurPerM2).replace('.', ',')} €/m²`;
+      document.getElementById('repairSaleUnitPriceTL').textContent = `${calcMoney(result.saleUnitPriceTL, 'TRY')} / m²`;
       document.getElementById('repairPiecePrice').textContent = calcMoney(result.piecePrice, 'TRY');
       document.getElementById('repairSuggestedTotal').textContent = calcMoney(result.totalPrice, 'TRY');
       if (!repairManualEdited) document.getElementById('repairSaleTotal').value = result.totalPrice.toFixed(2).replace('.', ',');
       renderPanamaSaleMessage();
     }
 
-    async function savePanamaFactor() {
-      const value = parseDecimalInput(document.getElementById('repairFactorInput').value);
+    async function savePanamaSaleRate() {
+      const value = parseDecimalInput(document.getElementById('repairSaleRateInput').value);
       const message = document.getElementById('repairSettingsMessage');
       if (!(value > 0 && value <= 1000)) {
-        message.textContent = '0’dan büyük, geçerli bir katsayı gir.';
+        message.textContent = '0’dan büyük, geçerli bir €/m² satış tarifesi gir.';
         return;
       }
       if (!settingsDb || !repairSettingsLoaded) {
-        message.textContent = 'Ortak ayar bağlantısı hazır değil; katsayı kaydedilemedi.';
+        message.textContent = 'Ortak ayar bağlantısı hazır değil; tarife kaydedilemedi.';
         return;
       }
-      const button = document.getElementById('repairSaveFactor');
+      const button = document.getElementById('repairSaveSaleRate');
       button.disabled = true;
       try {
-        await settingsDb.update({ multiplier: value, updatedAt: Date.now() });
-        message.textContent = 'Katsayı tüm cihazlar için kaydedildi.';
+        await settingsDb.update({ saleEurPerM2: value, updatedAt: Date.now() });
+        message.textContent = 'Satış tarifesi tüm cihazlar için kaydedildi.';
       } catch (e) {
-        message.textContent = 'Katsayı kaydedilemedi. Bağlantı ve Firebase yetkilerini kontrol et.';
+        message.textContent = 'Tarife kaydedilemedi. Bağlantı ve Firebase yetkilerini kontrol et.';
       } finally {
         button.disabled = false;
       }
@@ -2342,7 +2345,7 @@
     }
 
     function renderMaterialPatchPreview() {
-      document.getElementById('materialPatchFactor').textContent = String(repairMultiplier).replace('.', ',');
+      document.getElementById('materialPatchSaleRate').textContent = String(repairSaleEurPerM2).replace('.', ',');
       const result = calculatePanamaRepair(
         document.getElementById('materialPatchWidth').value,
         document.getElementById('materialPatchHeight').value,
@@ -2362,8 +2365,11 @@
 
     function repairPatchMarkup(patch, index, removable = false) {
       const quantity = Number(patch.quantity) || 0;
+      const saleRule = Number.isFinite(Number(patch.saleEurPerM2)) && Number(patch.saleEurPerM2) > 0
+        ? `Satış tarifesi ${esc(Number(patch.saleEurPerM2).toLocaleString('tr-TR', { maximumFractionDigits: 3 }))} €/m²`
+        : `Önceki hesap katsayısı ${esc(quantityLabel(patch.factor))}`;
       return `<div class="material-patch-line">${esc(patch.widthCm)} × ${esc(patch.heightCm)} cm • ${esc(quantityLabel(quantity))} adet • ${esc(calcMoney(patch.totalPrice, 'TRY'))}
-        <div class="form-note">Kur ${esc(Number(patch.euroRate).toLocaleString('tr-TR', { maximumFractionDigits: 6 }))} ₺ • Katsayı ${esc(quantityLabel(patch.factor))}</div>
+        <div class="form-note">Kur ${esc(Number(patch.euroRate).toLocaleString('tr-TR', { maximumFractionDigits: 6 }))} ₺ • ${saleRule}</div>
         ${removable ? `<button class="s-btn" style="padding:4px 7px;" data-patch-remove="${index}">BU ÖLÇÜYÜ ÇIKAR</button>` : ''}</div>`;
     }
 
@@ -2446,9 +2452,10 @@
           heightCm: parseDecimalInput(document.getElementById('materialPatchHeight').value),
           quantity: patchResult.quantity,
           euroRate: parseDecimalInput(document.getElementById('materialPatchRate').value),
-          factor: repairMultiplier,
+          saleEurPerM2: repairSaleEurPerM2,
           squareMeters: patchResult.squareMeters,
           materialEach: patchResult.materialEach,
+          saleUnitPriceTL: patchResult.saleUnitPriceTL,
           piecePrice: patchResult.piecePrice,
           totalPrice: patchResult.totalPrice,
           addedAt: Date.now()
@@ -2861,7 +2868,7 @@
       repairManualEdited = false;
       renderPanamaRepair();
     });
-    document.getElementById('repairSaveFactor').addEventListener('click', savePanamaFactor);
+    document.getElementById('repairSaveSaleRate').addEventListener('click', savePanamaSaleRate);
     document.getElementById('calcJobSearch').addEventListener('input', renderCalcJobChoices);
     document.getElementById('calcJobChoices').addEventListener('click', e => {
       const button = e.target.closest('[data-calc-job]');
