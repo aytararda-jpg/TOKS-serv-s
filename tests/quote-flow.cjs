@@ -3,7 +3,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const firebaseRules=JSON.parse(fs.readFileSync(path.join(__dirname,'..','firebase-rules.json'),'utf8')).rules;
 const script=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'));
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
-const elements=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,innerHTML:'',innerText:'',textContent:'',style:{},disabled:false,classList:{toggle(){}},addEventListener(){},querySelectorAll(){return []},getContext(){return {}},focus(){}}]));
+const elements=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,innerHTML:'',innerText:'',textContent:'',style:{},disabled:false,classList:{toggle(){}},addEventListener(){},querySelectorAll(){return []},getContext(){return {}},focus(){this.focused=true}}]));
 elements.jobBusiness.value='TOKS'; elements.quoteBusiness.value='TOKS';
 const data={toks_jobs:{old:{firm:'SERVİS FİRMA',plate:'34 OLD',task:'TAMİR',price:'1000.00 ₺ (KDV Dahil)',currency:'TRY',status:3,history:{finished:'01.10.2026'}}},toks_inventory:{},toks_settings:{panamaRepair:{multiplier:7,saleEurPerM2:63,extraSaleEurPerM2:54,updatedAt:1}},toks_quotes:{
  q1:{firm:'DENEME FİRMA',plate:'34 TEST 01',task:'BRANDA',basePrice:1000,currency:'TRY',quoteDate:'2026-10-12',followUpDate:'2026-10-13',status:'pending',createdAt:1},
@@ -78,6 +78,12 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(elements.lookupPrice.textContent,'FİYAT GİRİLMEMİŞ');
  assert.equal(elements.lookupMath.style.display,'none');
  assert.equal(elements.lookupCalcDetails.style.display,'none');
+ assert.ok(html.indexOf('id="repairCalculator"') < html.indexOf('<div class="modal-title">MALZEME FİYATI BAK</div>'));
+ run('selectQuickLookup("basic_branda_yamasi")');
+ assert.equal(elements.lookupPrice.textContent,'ÖLÇÜYLE HESAPLA');
+ assert.match(elements.lookupSource.textContent,/plaka gerekmez/);
+ assert.equal(elements.lookupCalcDetails.style.display,'none');
+ assert.equal(elements.repairWidth.focused,true);
  assert.equal(Object.keys(data.toks_jobs).length,jobCountBeforeLookup);
  const repairExample=run('calculatePanamaRepair(125,15,1,55.5,54)');
  assert.ok(Math.abs(repairExample.squareMeters-0.1875)<1e-10);

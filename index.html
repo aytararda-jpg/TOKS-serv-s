@@ -382,29 +382,9 @@
   </div>
 
   <div id="view-calc" style="display:none;">
-    <div class="input-panel">
-      <div class="modal-title">MALZEME FİYATI BAK</div>
-      <div class="form-note">A4 fişini yazarken malzemeyi ara ve birim satış fiyatını gör. İstersen miktar ve kur girip TL karşılığını da hesapla. Bu ekran hiçbir kaydı değiştirmez.</div>
-      <label class="field-label" for="lookupSearch">MALZEME ARA</label>
-      <input type="search" id="lookupSearch" autocomplete="off" placeholder="ÖRN. MAKARA, BRANDA TOKASI">
-      <div id="lookupChoices"></div>
-      <div id="lookupResult" class="lookup-result" style="display:none;">
-        <div id="lookupName" class="lookup-result-name"></div>
-        <div id="lookupPrice" class="lookup-result-price"></div>
-        <div id="lookupSource" class="form-note"></div>
-        <details id="lookupCalcDetails" class="lookup-calc">
-          <summary>İSTEĞE BAĞLI: MİKTAR VE KURLA HESAPLA</summary>
-        <div id="lookupMath" class="calc-grid">
-          <div><label class="field-label" for="lookupQty">MİKTAR</label><input type="text" inputmode="decimal" id="lookupQty" value="1"></div>
-          <div id="lookupRateWrap" style="display:none;"><label class="field-label" id="lookupRateLabel" for="lookupRate">KUR</label><input type="text" inputmode="decimal" id="lookupRate" placeholder="1 € KAÇ ₺?"></div>
-        </div>
-        <div id="lookupTotal" class="lookup-result-total"></div>
-        </details>
-      </div>
-    </div>
-    <div class="input-panel">
-      <div class="modal-title">900 GR PANAMA BRANDA TAMİR HESABI</div>
-      <div class="form-note">İlk 10 × 10 cm parça 120 ₺. Daha büyük ölçüde yalnızca ek alan, Euro kuruyla fiyatlanır; her ölçünün fiyatı farklı olur.</div>
+    <div class="input-panel" id="repairCalculator">
+      <div class="modal-title">BRANDA YAMA FİYATINI HESAPLA • 900 GR PANAMA</div>
+      <div class="form-note">Plaka veya fiş numarası gerekmez. En, boy ve adedi gir; fiyat hemen görünsün. İlk 10 × 10 cm 120 ₺, ek alan Euro kuruyla hesaplanır. Bu hesap hiçbir kaydı değiştirmez.</div>
       <div class="calc-grid">
         <div><label class="field-label" for="repairWidth">EN (CM)</label><input type="text" inputmode="decimal" id="repairWidth" placeholder="ÖRN. 120"></div>
         <div><label class="field-label" for="repairHeight">BOY (CM)</label><input type="text" inputmode="decimal" id="repairHeight" placeholder="ÖRN. 15"></div>
@@ -440,8 +420,28 @@
         <div id="repairSettingsMessage" class="form-note" role="status">Ortak ayar yükleniyor...</div>
       </details>
     </div>
+    <div class="input-panel">
+      <div class="modal-title">MALZEME FİYATI BAK</div>
+      <div class="form-note">A4 fişini yazarken malzemeyi ara ve birim satış fiyatını gör. İstersen miktar ve kur girip TL karşılığını da hesapla. Bu ekran hiçbir kaydı değiştirmez.</div>
+      <label class="field-label" for="lookupSearch">MALZEME ARA</label>
+      <input type="search" id="lookupSearch" autocomplete="off" placeholder="ÖRN. MAKARA, BRANDA TOKASI">
+      <div id="lookupChoices"></div>
+      <div id="lookupResult" class="lookup-result" style="display:none;">
+        <div id="lookupName" class="lookup-result-name"></div>
+        <div id="lookupPrice" class="lookup-result-price"></div>
+        <div id="lookupSource" class="form-note"></div>
+        <details id="lookupCalcDetails" class="lookup-calc">
+          <summary>İSTEĞE BAĞLI: MİKTAR VE KURLA HESAPLA</summary>
+        <div id="lookupMath" class="calc-grid">
+          <div><label class="field-label" for="lookupQty">MİKTAR</label><input type="text" inputmode="decimal" id="lookupQty" value="1"></div>
+          <div id="lookupRateWrap" style="display:none;"><label class="field-label" id="lookupRateLabel" for="lookupRate">KUR</label><input type="text" inputmode="decimal" id="lookupRate" placeholder="1 € KAÇ ₺?"></div>
+        </div>
+        <div id="lookupTotal" class="lookup-result-total"></div>
+        </details>
+      </div>
+    </div>
     <details id="calcSavedDetails" class="calc-saved">
-      <summary>KAYITLI FİŞ HESAPLARINI AÇ</summary>
+      <summary>FİŞE BAĞLI HESAPLARI AÇ • İŞ KAYDI SEÇİLİR</summary>
     <div class="input-panel">
       <div class="modal-title">FİŞ KALEM HESABI</div>
       <div class="form-note">Malzeme fiyatını listeden bul, miktarı ve fiş kurunu gir. Hesap seçilen fişte saklanır. İşin toplam fiyatı, bütçe ve stok kullanımı bu hesapla değişmez.</div>
@@ -1707,6 +1707,7 @@
     }
 
     function quickPriceLabel(item) {
+      if (item.id === PANAMA_PATCH_MATERIAL_ID) return 'ÖLÇÜYLE HESAPLA';
       const price = stockPrice(item.id);
       if (!price) return 'FİYAT GİRİLMEMİŞ';
       const amount = Number(price.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
@@ -1720,9 +1721,14 @@
       document.getElementById('lookupSearch').value = item.name;
       document.getElementById('lookupChoices').innerHTML = '';
       document.getElementById('lookupQty').value = '1';
-      const price = stockPrice(id);
+      const price = id === PANAMA_PATCH_MATERIAL_ID ? null : stockPrice(id);
       document.getElementById('lookupRate').value = price && price.currency !== 'TRY' ? lookupRates[price.currency] || '' : '';
       renderQuickLookupSelection();
+      if (id === PANAMA_PATCH_MATERIAL_ID) {
+        const calculator = document.getElementById('repairCalculator');
+        if (calculator.scrollIntoView) calculator.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.getElementById('repairWidth').focus();
+      }
     }
 
     function renderQuickLookupSelection() {
@@ -1731,9 +1737,11 @@
       if (!item) { result.style.display = 'none'; return; }
       result.style.display = 'block';
       document.getElementById('lookupName').textContent = item.name;
-      const price = stockPrice(item.id);
+      const price = item.id === PANAMA_PATCH_MATERIAL_ID ? null : stockPrice(item.id);
       document.getElementById('lookupPrice').textContent = quickPriceLabel(item);
-      document.getElementById('lookupSource').textContent = !price ? 'Bu malzemenin satış fiyatı kayıtlı değil.'
+      document.getElementById('lookupSource').textContent = item.id === PANAMA_PATCH_MATERIAL_ID
+        ? 'Branda yama fiyatı üstte en, boy ve adetle hesaplanır; plaka gerekmez.'
+        : !price ? 'Bu malzemenin satış fiyatı kayıtlı değil.'
         : price.source === 'manual' ? 'Stok bölümünde kaydedilen satış fiyatı.' : '27.02.2026 tarihli satış fiyatı listesi.';
       document.getElementById('lookupMath').style.display = price ? 'grid' : 'none';
       document.getElementById('lookupCalcDetails').style.display = price ? 'block' : 'none';
@@ -1748,7 +1756,7 @@
     }
 
     function updateQuickLookupTotal() {
-      const price = lookupPickedId && stockPrice(lookupPickedId);
+      const price = lookupPickedId && lookupPickedId !== PANAMA_PATCH_MATERIAL_ID && stockPrice(lookupPickedId);
       const output = document.getElementById('lookupTotal');
       if (!price) { output.textContent = ''; return; }
       const qty = parseDecimalInput(document.getElementById('lookupQty').value);
