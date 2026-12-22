@@ -49,6 +49,48 @@
         "$other": { ".validate": true }
       }
     },
+    "toks_trailer_models": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      "$modelId": {
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['brand','model','type','variant','confidence','sourceUrl'])",
+        "brand": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "model": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "type": { ".validate": "newData.isString() && (newData.val() === 'curtain' || newData.val() === 'dropside')" },
+        "sourceUrl": { ".validate": "newData.isString() && newData.val().length <= 500" },
+        "$other": { ".validate": true }
+      }
+    },
+    "toks_trailer_measurements": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      "$measurementId": {
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['brand','model','type','variant','date'])",
+        "brand": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "model": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+        "type": { ".validate": "newData.isString() && (newData.val() === 'curtain' || newData.val() === 'dropside')" },
+        "variant": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+        "date": { ".validate": "newData.isString() && newData.val().length === 10" },
+        "$other": { ".validate": true }
+      }
+    },
+    "toks_branda_prices": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      "$priceKey": {
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+      }
+    },
+    "toks_branda_quotes": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      "$quoteId": {
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['number','date','input','calculation','tariffs','createdAt'])",
+        "number": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "date": { ".validate": "newData.isString() && newData.val().length === 10" },
+        "$other": { ".validate": true }
+      }
+    },
     "toks_settings": {
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
       "panamaRepair": {
