@@ -192,6 +192,11 @@
     .branda-list-row { padding:12px; border:1px solid var(--border); border-radius:6px; margin:8px 0; background:#0f172a; }
     .branda-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
     .branda-actions button { flex:1 1 120px; padding:9px; background:#172538; border:1px solid var(--toks-yellow); border-radius:4px; color:#fff; font-weight:bold; cursor:pointer; }
+    .branda-details { margin:0 0 14px; }
+    .branda-details > summary { cursor:pointer; padding:13px; border:1px solid var(--border); border-radius:6px; background:#122238; color:var(--toks-yellow); font-size:.8rem; font-weight:bold; }
+    .branda-details[open] > summary { margin-bottom:10px; }
+    .branda-fast-note { color:#cbd5e1; font-size:.76rem; line-height:1.5; margin:10px 0; }
+    #brandaFastCalcBtn { font-size:1rem; padding:15px; }
     .branda-good { color:var(--green); } .branda-official { color:var(--blue); } .branda-estimate { color:var(--orange); } .branda-missing { color:#94a3b8; }
     @media (max-width:780px) { .branda-layout { grid-template-columns:1fr; } .branda-summary { position:static; } }
     @media (max-width:540px) { .branda-fields { grid-template-columns:1fr; } }
@@ -249,19 +254,27 @@
     <div id="brandaStatus" class="form-note" role="status"></div>
     <div id="brandaQuick" class="branda-layout">
       <div>
+        <div class="input-panel" id="brandaFastPanel">
+          <div class="modal-title">HIZLI BRANDA FİYATI</div>
+          <div class="branda-fields">
+            <label>MARKA<select id="brandaBrand"></select></label>
+            <label>MODEL<select id="brandaModel"></select></label>
+            <label>TOKA SİSTEMİ<select id="brandaSystem"><option value="buckle">TOKALI</option><option value="rope">TOKASIZ / GÜMRÜK HALATLI</option></select></label>
+            <label>YAPILACAK İŞ<select id="brandaOperation"><option value="both">İKİ YAN BRANDA</option><option value="right">SAĞ YAN BRANDA</option><option value="left">SOL YAN BRANDA</option><option value="roof">SADECE ÇATI</option><option value="complete">KOMPLE BRANDA</option></select></label>
+          </div>
+          <div id="brandaFastHint" class="branda-fast-note">Model seçince bilinen ölçüler otomatik gelir.</div>
+          <button type="button" class="btn" id="brandaFastCalcBtn">FİYAT HESAPLA</button>
+        </div>
+        <details class="branda-details" id="brandaAdvancedDetails"><summary>ÖLÇÜLERİ VE EK İŞLERİ DÜZENLE</summary>
         <div class="input-panel">
           <div class="modal-title">ARAÇ VE İŞLEM</div>
           <div class="branda-fields">
-            <label>MARKA<select id="brandaBrand"></select></label>
             <label>MODEL YILI<select id="brandaYear"></select></label>
-            <label>MODEL<select id="brandaModel"></select></label>
             <label>DORSE TİPİ<select id="brandaType"><option value="">SEÇİN</option><option value="curtain">STANDART KAYAR PERDELİ</option><option value="dropside">KAPAKLI</option></select></label>
             <label>ÖLÇÜ VARYANTI<select id="brandaVariant"></select></label>
             <label>MANUEL MARKA<input id="brandaManualBrand" maxlength="60" placeholder="LİSTEDE YOKSA YAZ"></label>
             <label>MANUEL MODEL<input id="brandaManualModel" maxlength="80" placeholder="LİSTEDE YOKSA YAZ"></label>
             <label>MANUEL YIL<input id="brandaManualYear" inputmode="numeric" maxlength="4" placeholder="LİSTEDE YOKSA YAZ"></label>
-            <label>İŞLEM<select id="brandaOperation"><option value="both">İKİ YAN BRANDA</option><option value="right">SAĞ YAN BRANDA</option><option value="left">SOL YAN BRANDA</option><option value="roof">SADECE ÇATI</option><option value="complete">KOMPLE BRANDA</option></select></label>
-            <label>BAĞLANTI SİSTEMİ<select id="brandaSystem"><option value="buckle">TOKALI</option><option value="rope">GÜMRÜK HALATLI / TOKASIZ</option></select></label>
             <label>ÖLÇÜ GÜVENİ<select id="brandaConfidence"><option value="manual">ELLE GİRİLDİ / ÖN TEKLİF</option><option value="service">SERVİSTE ÖLÇÜLDÜ</option><option value="estimate">TAHMİNİ / ÖN TEKLİF</option></select></label>
           </div>
           <div id="brandaSourceNote" class="form-note">Araç seç veya ölçüleri elle gir.</div>
@@ -303,6 +316,8 @@
             <label>SÖKÜM ADET<input id="brandaRemoval" inputmode="numeric"></label>
           </div>
         </div>
+        </details>
+        <details class="branda-details" id="brandaCustomerDetails"><summary>MÜŞTERİ TEKLİFİ KAYDET / GÖNDER</summary>
         <div class="input-panel">
           <div class="modal-title">MÜŞTERİ TEKLİFİ</div>
           <div class="branda-fields">
@@ -317,16 +332,19 @@
           </div>
           <div class="branda-actions"><button type="button" id="brandaSaveBtn">TEKLİFİ KAYDET</button><button type="button" id="brandaNewBtn">YENİ TEKLİF</button><button type="button" id="brandaPdfBtn">PDF / YAZDIR</button><button type="button" id="brandaCopyBtn">WHATSAPP METNİNİ KOPYALA</button><button type="button" id="brandaShareBtn">WHATSAPP'TA AÇ</button></div>
         </div>
+        </details>
       </div>
       <div class="input-panel branda-summary">
         <div class="modal-title">ANLIK FİYAT ÖZETİ</div>
         <div class="branda-fields">
           <label>EURO KURU (₺)<input id="brandaRate" inputmode="decimal"></label>
+        </div>
+        <details class="branda-details" id="brandaPriceAdjustDetails"><summary>İNDİRİM VE KDV AYARLARI</summary><div class="branda-fields">
           <label>İMALAT PAYI %<input id="brandaAllowance" inputmode="decimal" value="0"></label>
           <label>İNDİRİM %<input id="brandaDiscountPercent" inputmode="decimal" value="0"></label>
           <label>SABİT İNDİRİM €<input id="brandaDiscountFixed" inputmode="decimal" value="0"></label>
           <label>KDV %<input id="brandaVat" inputmode="decimal" value="20"></label>
-        </div>
+        </div></details>
         <div id="brandaRateInfo" class="form-note">Kur bekleniyor.</div>
         <button type="button" class="s-btn" id="brandaRateRefresh" style="width:100%;font-size:.72rem;">TCMB KURUNU YENİLE</button>
         <div id="brandaWarnings" class="branda-warning"></div>
@@ -792,6 +810,10 @@
       krone_550:{brand:'Krone',model:'Profi Liner 4',code:'SDP 27 eLB4-BW',type:'dropside',variant:'550 mm alt kapak / tam tente',yearFrom:null,yearTo:null,dropsideHeight:0.55,sourceUrl:'https://www.krone-trailer.com/fileadmin/media/downloads/DE/Pritschensattelauflieger/Datenblaetter/Profi_Liner/Profi_Liner_4-BW_DE.pdf',sourceDate:'2026-12-22',confidence:'official',note:'Üretici teknik föyünde 550 mm kapak doğrulandı; net branda ölçüsü bilinmiyor.'},
       serin_tenteli:{brand:'Serin',model:'Tenteli ürün grubu',code:'',type:'curtain',variant:'model belirtilmemiş',yearFrom:null,yearTo:null,sourceUrl:'https://www.serin.com.tr/',sourceDate:'2026-12-22',confidence:'missing',note:'Resmi sitede branda özellikleri var; belirli modelin ölçüleri ve yıl aralığı doğrulanmadı.'}
     });
+    // TOKS ön fiyat şablonu; servis veya üretici ölçüsü olarak veritabanına yazılmaz.
+    const BRANDA_FAST_TEMPLATES = Object.freeze({
+      tirsan_1360_kapakli:{brand:'Tırsan',model:'Standart 13,60 m kapaklı (ön fiyat)',type:'dropside',variant:'TOKS ön fiyat varsayımı',rightLength:13.60,leftLength:13.60,rightHeight:2.15,leftHeight:2.15,rightBuckles:16,leftBuckles:16,rightHooks:16,leftHooks:16,confidence:'estimate',note:'2,15 m net yükseklik ve her yanda 16 toka + 16 kanca TOKS ön fiyat varsayımıdır; fabrika veya servis ölçüsü değildir.'}
+    });
     const BRANDA_KEYS = ['brand','model','year','plate','type','variant','rightLength','rightHeight','leftLength','leftHeight','roofLength','roofWidth','dropsideHeight','rightBuckles','leftBuckles','rightHooks','leftHooks','capsules','ropeLength','date','staff','notes'];
     const BRANDA_NUMERIC_MEASURE = new Set(['rightLength','rightHeight','leftLength','leftHeight','roofLength','roofWidth','dropsideHeight','rightBuckles','leftBuckles','rightHooks','leftHooks','capsules','ropeLength']);
     const BRANDA_INTEGER_MEASURE = new Set(['rightBuckles','leftBuckles','rightHooks','leftHooks','capsules']);
@@ -888,7 +910,7 @@
     function brandaRefresh() {
       const input=brandaReadInput(), result=calculateBrandaQuote(input,brandaTariffs);
       brandaLastCalculation=result;
-      brandaEl('brandaWarnings').textContent=result.errors.join(' ')+(brandaVal('Confidence')!=='service'?' Ön fiyat: net ölçüler servisimizde doğrulanmadı.':'');
+      brandaEl('brandaWarnings').textContent=result.errors.join(' ')+(brandaVal('Confidence')!=='service'?' Ön fiyat: net ölçüler servisimizde doğrulanmadı.':'')+(input.system==='rope'&&!brandaNum(input.ropeLength)?' Halat bedeli dahil değil.':'');
       brandaEl('brandaBreakdown').innerHTML='<div class="budget-row"><span>Sağ alan</span><strong>'+result.rightArea.toLocaleString('tr-TR',{maximumFractionDigits:4})+' m²</strong></div><div class="budget-row"><span>Sol alan</span><strong>'+result.leftArea.toLocaleString('tr-TR',{maximumFractionDigits:4})+' m²</strong></div>'+result.lines.map(line=>'<div class="budget-row"><span>'+esc(line.label)+' · '+esc(line.qty.toLocaleString('tr-TR',{maximumFractionDigits:4}))+' × '+brandaMoney(line.unitPrice)+'</span><strong>'+brandaMoney(line.amount)+'</strong></div>').join('');
       brandaEl('brandaSubtotal').textContent=result.ok?brandaMoney(result.subtotal):'—';
       brandaEl('brandaVatTotal').textContent=result.ok?brandaMoney(result.vatAmount):'—';
@@ -896,7 +918,7 @@
       brandaEl('brandaTryTotal').textContent=result.ok?'TL karşılığı '+brandaMoney(result.tryTotal,'TRY')+' · KDV hariç '+brandaMoney(result.trySubtotal,'TRY'):'';
       return result;
     }
-    function brandaRecords() { return [...Object.entries(brandaMeasurements).map(([id,value])=>({id,kind:'service',...value})),...Object.entries(brandaModels).map(([id,value])=>({id,kind:'model',...value}))]; }
+    function brandaRecords() { return [...Object.entries(brandaMeasurements).map(([id,value])=>({id,kind:'service',...value})),...Object.entries(BRANDA_FAST_TEMPLATES).map(([id,value])=>({id,kind:'template',...value})),...Object.entries(brandaModels).map(([id,value])=>({id,kind:'model',...value}))]; }
     function brandaOptions(id,items,placeholder,selected) { brandaEl(id).innerHTML='<option value="">'+esc(placeholder)+'</option>'+items.map(x=>'<option value="'+esc(x.value)+'"'+(String(x.value)===String(selected)?' selected':'')+'>'+esc(x.label)+'</option>').join(''); }
     function brandaSelectOptions(changed) {
       const old={brand:brandaVal('Brand'),year:brandaVal('Year'),model:brandaVal('Model'),type:brandaVal('Type'),variant:brandaVal('Variant')};
@@ -908,18 +930,42 @@
       const byYear=byBrand.filter(r=>!old.year||!r.year||String(r.year)===old.year||(r.yearFrom&&r.yearTo&&old.year>=r.yearFrom&&old.year<=r.yearTo));
       brandaOptions('brandaModel',[...new Set(byYear.map(r=>r.model).filter(Boolean))].sort().map(x=>({value:x,label:x})),'MODEL SEÇ / ELLE GİR',old.model);
       const byModel=byYear.filter(r=>!old.model||r.model===old.model);
-      brandaOptions('brandaVariant',byModel.filter(r=>!old.type||r.type===old.type).map(r=>({value:r.kind+':'+r.id,label:(r.kind==='service'?'🟢 SERVİS · ':'')+(r.variant||r.plate||'standart')+(r.plate?' · '+r.plate:'')})),'ÖLÇÜ VARYANTI / ELLE GİR',old.variant);
+      brandaOptions('brandaVariant',byModel.filter(r=>!old.type||r.type===old.type).map(r=>({value:r.kind+':'+r.id,label:(r.kind==='service'?'🟢 SERVİS · ':r.kind==='template'?'🟠 ÖN FİYAT · ':'')+(r.variant||r.plate||'standart')+(r.plate?' · '+r.plate:'')})),'ÖLÇÜ VARYANTI / ELLE GİR',old.variant);
     }
     function brandaApplyRecord(id) {
       const record=brandaRecords().find(r=>r.kind+':'+r.id===id);
       brandaSelectedRecord=record||null;
-      if (!record) { for(const key of ['RightLength','RightHeight','LeftLength','LeftHeight','RoofLength','RoofWidth','RightBuckles','LeftBuckles','RightHooks','LeftHooks','Capsules','RopeLength','SideOpening','DropsideHeight'])brandaSet(key,''); brandaEl('brandaSourceNote').textContent='Manuel araç / ölçü. Kesin fiyat için net ölçü girin.'; brandaRefresh(); return; }
+      if (!record) { for(const key of ['RightLength','RightHeight','LeftLength','LeftHeight','RoofLength','RoofWidth','RightBuckles','LeftBuckles','RightHooks','LeftHooks','Capsules','RopeLength','SideOpening','DropsideHeight'])brandaSet(key,''); brandaEl('brandaBuckleMode').value='existing';brandaEl('brandaHookMode').value='existing';brandaEl('brandaSourceNote').textContent='Manuel araç / ölçü. Kesin fiyat için net ölçü girin.';brandaEl('brandaFastHint').textContent='Model seçince bilinen ölçüler otomatik gelir.'; brandaRefresh(); return; }
       const map={RightLength:'rightLength',RightHeight:'rightHeight',LeftLength:'leftLength',LeftHeight:'leftHeight',RoofLength:'roofLength',RoofWidth:'roofWidth',DropsideHeight:'dropsideHeight',RightBuckles:'rightBuckles',LeftBuckles:'leftBuckles',RightHooks:'rightHooks',LeftHooks:'leftHooks',Capsules:'capsules',RopeLength:'ropeLength',SideOpening:'sideOpeningHeight'};
       for(const [form,key] of Object.entries(map)) brandaSet(form,record[key]??'');
+      if(record.kind==='model' && record.interiorLength && !record.rightLength) {
+        const suggestedLength=Math.floor(Number(record.interiorLength)*10)/10;
+        brandaSet('RightLength',suggestedLength);brandaSet('LeftLength',suggestedLength);
+      }
+      brandaEl('brandaBuckleMode').value=record.kind==='template'?'all':'existing';
+      brandaEl('brandaHookMode').value=record.kind==='template'?'all':'existing';
       brandaSet('ManualBrand','');brandaSet('ManualModel','');brandaSet('ManualYear','');brandaSet('Brand',record.brand||''); brandaSelectOptions(); brandaSet('Year',record.year||''); brandaSet('Model',record.model||''); brandaSet('Type',record.type||''); brandaSelectOptions(); brandaSet('Variant',id);
-      brandaEl('brandaConfidence').value=record.kind==='service'?'service':'manual';
-      brandaEl('brandaSourceNote').textContent=(record.kind==='service'?'Servis ölçüsü':record.confidence==='official'?'Resmi üretici referansı':'Eksik referans')+' · '+(record.sourceUrl||'plaka '+(record.plate||''))+' · '+(record.note||'Net ölçüleri kontrol edin.');
+      brandaEl('brandaConfidence').value=record.kind==='service'?'service':'estimate';
+      brandaEl('brandaSourceNote').textContent=(record.kind==='service'?'Servis ölçüsü':record.kind==='template'?'TOKS tahmini ön fiyat':'Üretici gövde ölçüsünden tahmini fiyat')+' · '+(record.sourceUrl||'plaka '+(record.plate||''))+' · '+(record.note||'Net branda ölçüleri servisimizde doğrulanmalı.');
+      brandaEl('brandaFastHint').textContent=record.kind==='template'?'13,60 × 2,15 m tahmini · her yanda 16 toka + 16 kanca. Ölçü ve adetleri açıp değiştirebilirsin.':record.kind==='service'?'Serviste ölçülen değerler yüklendi.':(record.rightHeight&&record.leftHeight?'Referans ölçüler yüklendi.':'Model uzunluğu tahmini yüklendi; net yükseklik kaydı yok. Ölçüleri düzenle.');
       brandaRefresh();
+    }
+    function brandaFastPickModel() {
+      const brand=brandaVal('Brand'), model=brandaVal('Model');
+      const matches=brandaRecords().filter(r=>r.brand===brand&&r.model===model);
+      const picked=matches.find(r=>r.kind==='template')||matches.find(r=>r.kind==='model')||(matches.length===1?matches[0]:null);
+      if(picked)brandaApplyRecord(picked.kind+':'+picked.id);
+      else { brandaSelectedRecord=null;brandaApplyRecord(''); }
+    }
+    function brandaFastCalculate() {
+      const result=brandaRefresh();
+      if(!result.ok) {
+        brandaStatus(result.errors.join(' '));
+        if(result.errors.some(error=>error.includes('net branda')))brandaEl('brandaAdvancedDetails').open=true;
+        return;
+      }
+      brandaStatus((brandaVal('Confidence')==='service'?'Hesaplandı: ':'Tahmini ön fiyat: ')+brandaMoney(result.total)+' KDV dahil · '+brandaMoney(result.tryTotal,'TRY')+(brandaVal('System')==='rope'?' · Halat bedeli hariç.':''));
+      brandaEl('brandaGrandTotal').scrollIntoView?.({behavior:'smooth',block:'center'});
     }
     function brandaRenderModels() {
       const term=brandaEl('brandaModelSearch').value.toLocaleLowerCase('tr-TR');
@@ -982,10 +1028,10 @@
       brandaEditOfferId=duplicate?null:id;brandaSelectedRecord=null;
       for(const [key,value] of Object.entries(offer.input||{})) brandaSet(key[0].toUpperCase()+key.slice(1),value);
       for(const key of ['Firm','Customer','Phone','Plate','Brand','Model','Year','Type','Variant','Date','ValidDays','Notes','Currency','Confidence'])brandaSet(key,offer[key[0].toLowerCase()+key.slice(1)]||'');brandaSet('ManualBrand',offer.brand||'');brandaSet('ManualModel',offer.model||'');brandaSet('ManualYear',offer.year||'');
-      brandaRateMeta={source:offer.rateSource,date:offer.rateDate};brandaRateManuallyEdited=true;brandaTariffs={...BRANDA_TARIFF_DEFAULTS,...offer.tariffs};brandaSelectOptions();brandaSwitchSection('quick');brandaRefresh();
+      brandaRateMeta={source:offer.rateSource,date:offer.rateDate};brandaRateManuallyEdited=true;brandaTariffs={...BRANDA_TARIFF_DEFAULTS,...offer.tariffs};brandaSelectOptions();brandaSwitchSection('quick');brandaEl('brandaCustomerDetails').open=true;brandaRefresh();
       brandaStatus(duplicate?'Teklif çoğaltıldı. Kaydedince yeni teklif numarası verilir.':'Teklif düzenleniyor: '+offer.number);
     }
-    function brandaNewOffer(){brandaEditOfferId=null;brandaSelectedRecord=null;brandaRateManuallyEdited=false;brandaTariffs={...brandaSharedTariffs};for(const id of ['Brand','Model','Year','Type','Variant','ManualBrand','ManualModel','ManualYear','Firm','Customer','Phone','Plate','RightLength','RightHeight','LeftLength','LeftHeight','RoofLength','RoofWidth','RightBuckles','LeftBuckles','RightNewBuckles','LeftNewBuckles','RightHooks','LeftHooks','RightNewHooks','LeftNewHooks','Capsules','RopeLength','Columns','Extras','Labor','Assembly','Removal','Notes','SideOpening','DropsideHeight'])brandaSet(id,'');brandaSet('Allowance',0);brandaSet('DiscountPercent',0);brandaSet('DiscountFixed',0);brandaSet('Vat',20);brandaSet('ValidDays',7);brandaSet('Date',todayISO());brandaSet('Rate','');brandaRateMeta=null;brandaSet('Variant','');brandaSelectOptions();brandaRefreshRate();brandaEl('brandaSourceNote').textContent='Araç seç veya ölçüleri elle gir.';brandaRefresh();brandaStatus('Yeni teklif formu hazır.');}
+    function brandaNewOffer(){brandaEditOfferId=null;brandaSelectedRecord=null;brandaRateManuallyEdited=false;brandaTariffs={...brandaSharedTariffs};for(const id of ['Brand','Model','Year','Type','Variant','ManualBrand','ManualModel','ManualYear','Firm','Customer','Phone','Plate','RightLength','RightHeight','LeftLength','LeftHeight','RoofLength','RoofWidth','RightBuckles','LeftBuckles','RightNewBuckles','LeftNewBuckles','RightHooks','LeftHooks','RightNewHooks','LeftNewHooks','Capsules','RopeLength','Columns','Extras','Labor','Assembly','Removal','Notes','SideOpening','DropsideHeight'])brandaSet(id,'');brandaSet('Allowance',0);brandaSet('DiscountPercent',0);brandaSet('DiscountFixed',0);brandaSet('Vat',20);brandaSet('ValidDays',7);brandaSet('Date',todayISO());brandaSet('Operation','both');brandaSet('System','buckle');brandaSet('Rate',currentEuroRate>0?currentEuroRate.toFixed(4):'');brandaRateMeta=null;brandaSet('Variant','');brandaSelectOptions();brandaApplyRecord('template:tirsan_1360_kapakli');brandaRefreshRate();brandaRefresh();brandaStatus('Yeni teklif formu hazır.');}
     function brandaPrintOffer(offer) {
       const text=brandaOfferText(offer);
       const popup=window.open('','_blank');if(!popup){brandaStatus('Yazdırma penceresi engellendi. Tarayıcı izinlerini kontrol edin.');return;}
@@ -1008,11 +1054,22 @@
     function brandaEstimateHeight(){if(brandaVal('Type')!=='dropside'){brandaStatus('Tahmini net yükseklik yalnızca kapaklı dorseler içindir.');return;}const opening=brandaNum(brandaVal('SideOpening')),drop=brandaNum(brandaVal('DropsideHeight'));if(!(opening>0)||!(drop>=0)||opening<=drop){brandaStatus('Yan giriş yüksekliği ve alt kapak yüksekliğini metre olarak girin.');return;}const height=opening-drop;for(const key of ['RightHeight','LeftHeight'])if(!brandaVal(key))brandaSet(key,height);brandaEl('brandaConfidence').value='estimate';brandaStatus('Net yükseklik tahmini: '+height.toLocaleString('tr-TR')+' m. Bu ön fiyat olarak kaydedilir.');brandaRefresh();}
     brandaEl('brandaNav').addEventListener('click',e=>{const b=e.target.closest('[data-branda-section]');if(b)brandaSwitchSection(b.dataset.brandaSection);});
     brandaEl('view-branda').addEventListener('input',e=>{if(e.target.closest('#brandaQuick')){if(e.target.id==='brandaRate'){brandaRateManuallyEdited=true;brandaRateMeta={source:'Manuel',date:todayISO()};}if(['brandaManualBrand','brandaManualModel','brandaManualYear'].includes(e.target.id)){brandaSelectedRecord=null;brandaEl('brandaConfidence').value='manual';}brandaRefresh();}});
-    brandaEl('view-branda').addEventListener('change',e=>{if(['brandaBrand','brandaYear','brandaModel','brandaType'].includes(e.target.id)){brandaSet('ManualBrand','');brandaSet('ManualModel','');brandaSet('ManualYear','');brandaSelectOptions();brandaApplyRecord('');}if(e.target.id==='brandaVariant')brandaApplyRecord(e.target.value);brandaRefresh();});
+    brandaEl('view-branda').addEventListener('change',e=>{
+      if(e.target.id==='brandaBrand'){
+        brandaSet('Model','');brandaSet('ManualBrand','');brandaSet('ManualModel','');brandaSet('ManualYear','');brandaSelectOptions();
+        if(brandaVal('Brand')==='Tırsan'){brandaSet('Model',BRANDA_FAST_TEMPLATES.tirsan_1360_kapakli.model);brandaFastPickModel();}
+        else brandaApplyRecord('');
+      }else if(e.target.id==='brandaModel')brandaFastPickModel();
+      else if(e.target.id==='brandaSystem'&&brandaSelectedRecord?.kind==='template')brandaEl('brandaFastHint').textContent=e.target.value==='rope'?'13,60 × 2,15 m tahmini · tokasız hesapta toka/kanca ücreti çıkarılır. Halat bedeli ayrıca girilir.':'13,60 × 2,15 m tahmini · her yanda 16 toka + 16 kanca. Ölçü ve adetleri açıp değiştirebilirsin.';
+      else if(e.target.id==='brandaYear'||e.target.id==='brandaType'){brandaSelectOptions();brandaApplyRecord('');}
+      else if(e.target.id==='brandaVariant')brandaApplyRecord(e.target.value);
+      brandaRefresh();
+    });
     brandaEl('brandaModels').addEventListener('click',e=>{const b=e.target.closest('[data-branda-use]');if(b){brandaSwitchSection('quick');brandaApplyRecord(b.dataset.brandaUse);}});
     brandaEl('brandaMeasurements').addEventListener('click',e=>{const use=e.target.closest('[data-branda-use]'),edit=e.target.closest('[data-measure-edit]'),del=e.target.closest('[data-measure-delete]');if(use){brandaSwitchSection('quick');brandaApplyRecord(use.dataset.brandaUse);}if(edit)brandaLoadMeasure(edit.dataset.measureEdit);if(del&&confirm('Bu servis ölçü kaydı silinsin mi?'))brandaRefs.measurements.child(del.dataset.measureDelete).remove().then(()=>brandaStatus('Ölçü silindi.')).catch(()=>brandaStatus('Ölçü silinemedi.'));});
     brandaEl('brandaHistory').addEventListener('click',e=>{const b=e.target.closest('[data-offer-act]');if(!b)return;const offer=brandaOffers[b.dataset.id];if(!offer)return;if(b.dataset.offerAct==='edit')brandaLoadOffer(b.dataset.id);if(b.dataset.offerAct==='duplicate')brandaLoadOffer(b.dataset.id,true);if(b.dataset.offerAct==='print')brandaPrintOffer(offer);if(b.dataset.offerAct==='copy')brandaCopyText(offer);});
     brandaEl('brandaSaveBtn').addEventListener('click',brandaSaveOffer);brandaEl('brandaNewBtn').addEventListener('click',brandaNewOffer);
+    brandaEl('brandaFastCalcBtn').addEventListener('click',brandaFastCalculate);
     brandaEl('brandaPdfBtn').addEventListener('click',()=>{const offer=brandaCurrentOrSaved();if(offer)brandaPrintOffer(offer);});
     brandaEl('brandaCopyBtn').addEventListener('click',()=>brandaCopyText(brandaCurrentOrSaved()));
     brandaEl('brandaShareBtn').addEventListener('click',()=>{const offer=brandaCurrentOrSaved();if(offer)window.open('https://wa.me/?text='+encodeURIComponent(brandaOfferText(offer)),'_blank','noopener');});
@@ -1020,7 +1077,7 @@
     brandaEl('brandaModelSearch').addEventListener('input',brandaRenderModels);brandaEl('measureSearch').addEventListener('input',brandaRenderMeasurements);brandaEl('brandaHistorySearch').addEventListener('input',brandaRenderHistory);
     brandaEl('brandaPriceSave').addEventListener('click',brandaSavePrices);brandaEl('measureSaveBtn').addEventListener('click',brandaSaveMeasure);brandaEl('measureClearBtn').addEventListener('click',brandaClearMeasure);
     brandaEl('measureExportJson').addEventListener('click',()=>brandaExport('json'));brandaEl('measureExportCsv').addEventListener('click',()=>brandaExport('csv'));brandaEl('measureImport').addEventListener('change',e=>{brandaImport(e.target.files[0]);e.target.value='';});
-    brandaEl('brandaDate').value=todayISO();brandaEl('measureDate').value=todayISO();brandaSelectOptions();brandaRefresh();
+    brandaEl('brandaDate').value=todayISO();brandaEl('measureDate').value=todayISO();brandaSelectOptions();brandaApplyRecord('template:tirsan_1360_kapakli');
 
     // --- HTML KAÇIŞLAMA ---
     // Veritabanından gelen her değer ekrana basılmadan önce buradan geçer.
@@ -1098,6 +1155,12 @@
       currentEuroRate = rate;
       currentEuroRateFresh = !stale;
       document.getElementById('euro-rate').innerText = "€1 = " + rate.toFixed(2) + " ₺" + (stale ? " (son bilinen)" : "");
+      if(!brandaVal('Rate')&&!brandaEditOfferId&&!brandaRateManuallyEdited){
+        brandaSet('Rate',rate.toFixed(4));
+        brandaRateMeta={source:stale?'Son bilinen open.er-api.com':'open.er-api.com (TCMB değil)',date:todayISO(),rate};
+        brandaEl('brandaRateInfo').textContent=(stale?'Son bilinen kur: ':'Güncel kur: ')+rate.toFixed(4)+' ₺ · '+brandaRateMeta.source;
+        brandaRefresh();
+      }
       const repairRateInput = document.getElementById('repairEuroRate');
       if (!stale && !repairRateInput.value) {
         repairRateInput.value = rate.toFixed(4);
