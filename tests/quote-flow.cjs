@@ -4,7 +4,7 @@ const firebaseRules=JSON.parse(fs.readFileSync(path.join(__dirname,'..','firebas
 const script=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'));
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
 const elements=Object.fromEntries(ids.map(id=>[id,{id,value:'',checked:false,innerHTML:'',innerText:'',textContent:'',style:{},disabled:false,classList:{toggle(){}},addEventListener(){},querySelectorAll(){return []},getContext(){return {}},focus(){this.focused=true}}]));
-elements.jobBusiness.value='TOKS'; elements.quoteBusiness.value='TOKS';
+elements.jobBusiness.value='TOKS'; elements.jobPriceMode.value='vat'; elements.quoteBusiness.value='TOKS';
 const data={toks_jobs:{old:{firm:'SERVİS FİRMA',plate:'34 OLD',task:'TAMİR',price:'1000.00 ₺ (KDV Dahil)',currency:'TRY',status:3,history:{finished:'01.10.2026'}}},toks_inventory:{},toks_settings:{panamaRepair:{multiplier:7,saleEurPerM2:63,extraSaleEurPerM2:54,updatedAt:1}},toks_quotes:{
  q1:{firm:'DENEME FİRMA',plate:'34 TEST 01',task:'BRANDA',basePrice:1000,currency:'TRY',quoteDate:'2026-10-12',followUpDate:'2026-10-13',status:'pending',createdAt:1},
  q2:{firm:'BAŞKA FİRMA',plate:'35 TEST 02',task:'YENİ BRANDA',basePrice:500,currency:'EUR',exchangeRateAtQuote:50,quoteDate:'2026-10-11',followUpDate:'',status:'rejected',createdAt:2},
@@ -17,11 +17,11 @@ function emit(){for(const [path,arr] of Object.entries(listeners))for(const fn o
 class Ref{constructor(path=''){this.path=path}child(key){return new Ref([this.path,key].filter(Boolean).join('/'))}on(type,fn){(listeners[this.path]??=[]).push(fn);fn({val:()=>get(this.path)})}push(value){const key='q'+(++seq);if(value===undefined)return {key};set(this.path+'/'+key,value);emit();return Promise.resolve({key})}update(values){for(const [key,value] of Object.entries(values))set([this.path,key].filter(Boolean).join('/'),value);emit();return Promise.resolve()}remove(){set(this.path,null);emit();return Promise.resolve()}}
 const authInstance={setPersistence:()=>Promise.resolve(),onAuthStateChanged:fn=>fn({uid:'test'}),signInWithEmailAndPassword:()=>Promise.resolve(),signOut:()=>Promise.resolve()};
 function auth(){return authInstance}auth.Auth={Persistence:{LOCAL:'local'}};
-const alerts=[], confirmations=[]; let savedPdf='', confirmAnswer=true;
+const alerts=[], confirmations=[]; let savedPdf='', pdfTexts=[], confirmAnswer=true;
 const savedLocal={};
 let backupBlob=null, backupFilename='';
 class MockBlob {constructor(parts,options){this.parts=parts;this.type=options.type}}
-class MockPDF { setFont(){} setFontSize(){} setTextColor(){} text(){} setDrawColor(){} setFillColor(){} setLineWidth(){} line(){} roundedRect(){} splitTextToSize(text){return [text]} save(name){savedPdf=name} }
+class MockPDF { setFont(){} setFontSize(){} setTextColor(){} text(value){pdfTexts.push(value)} setDrawColor(){} setFillColor(){} setLineWidth(){} line(){} roundedRect(){} splitTextToSize(text){return [text]} save(name){savedPdf=name} }
 const context=vm.createContext({
  document:{getElementById:id=>elements[id],querySelectorAll:()=>[],body:{appendChild(){}},createElement:()=>({click(){backupFilename=this.download},remove(){}})},
  window:{scrollTo(){},location:{reload(){}},jspdf:{jsPDF:MockPDF}},
@@ -181,6 +181,7 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(data.toks_quotes.q3.linkedJobId,'quote_q3');
  assert.equal(data.toks_jobs.quote_q3.basePrice,2000);
  assert.equal(data.toks_jobs.quote_q3.business,'KAYATAR');
+ assert.equal(data.toks_jobs.quote_q3.priceMode,'vat');
  assert.equal(data.toks_jobs.quote_q3.cashReceivedTRY,null);
  assert.equal(data.toks_jobs.quote_q3.status,0);
  run('generateQuotePDF("q3")');
@@ -226,6 +227,8 @@ const run=s=>vm.runInContext(s,context);
  const newJob=data.toks_jobs[newJobId];
  assert.equal(newJob.basePrice,750.5);
  assert.equal(newJob.business,'KAYATAR');
+ assert.equal(newJob.priceMode,'vat');
+ assert.equal(newJob.price,'900.60 ₺ (KDV Dahil)');
  assert.equal(newJob.cashReceivedTRY,1250.5);
  assert.equal(newJob.receipt,'000123');
  run('currentEuroRate = 50; currentEuroRateFresh = true');
@@ -337,7 +340,7 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(Object.keys(data.toks_jobs[newJobId].businessHistory).length,1);
  assert.equal(Object.keys(data.toks_jobs[newJobId].cashHistory).length,1);
  run(`switchTab("archive"); switchArchiveMode("jobs"); openModal("SERVİS FİRMA")`);
- assert.match(elements.modalJobs.innerHTML,/Taraf ve nakit değişiklikleri/);
+ assert.match(elements.modalJobs.innerHTML,/Taraf, nakit ve fiyat türü değişiklikleri/);
  run('switchTab("budget"); switchBudgetBusiness("KAYATAR")');
  assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 0/);
  assert.match(elements.budgetCashTotal.innerText,/0,00/);
@@ -519,6 +522,56 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(run('trashedJobs().length'),0);
  assert.match(elements.trashCount.textContent,/Çöp kutusu boş/);
  assert.match(confirmations.at(-1),/nakit kaydı da bütçeden kalkacak/);
+ assert.equal(run('jobPriceModeFor(findJob("old"))'),'vat');
+ assert.equal(run('jobBasePrice(findJob("old"))'),833.33);
+ Object.assign(elements.plate,{value:'41 NAKIT 01'});
+ Object.assign(elements.firm,{value:'KAYATAR MÜŞTERİSİ'});
+ Object.assign(elements.receipt,{value:'NAKIT-1'});
+ Object.assign(elements.task,{value:'DORSE TAMİR'});
+ Object.assign(elements.price,{value:'1000'});
+ Object.assign(elements.currency,{value:'TRY'});
+ Object.assign(elements.jobBusiness,{value:'KAYATAR'});
+ Object.assign(elements.jobPriceMode,{value:'cash_no_vat'});
+ Object.assign(elements.cashReceivedTRY,{value:'1.000'});
+ run('updateJobPriceMode()');
+ assert.match(elements.price.placeholder,/KDV YOK/);
+ await run('saveJob()');
+ const cashJobId=Object.keys(data.toks_jobs).find(id=>data.toks_jobs[id].plate==='41 NAKIT 01');
+ assert.ok(cashJobId);
+ assert.equal(data.toks_jobs[cashJobId].basePrice,1000);
+ assert.equal(data.toks_jobs[cashJobId].priceMode,'cash_no_vat');
+ assert.equal(data.toks_jobs[cashJobId].price,'1000.00 ₺ (KDV Yok)');
+ pdfTexts=[];
+ run(`generatePDF(${JSON.stringify(cashJobId)})`);
+ assert.ok(pdfTexts.includes('Toplam Tutar: 1000.00 TL (KDV Yok)'));
+ run('switchTab("budget"); switchBudgetBusiness("KAYATAR")');
+ assert.match(elements.budgetCashTotal.innerText,/1\.000,00/);
+ assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 0/);
+ run('switchTab("active")');
+ run(`updateStatus(${JSON.stringify(cashJobId)},3)`);
+ run('switchTab("budget")');
+ assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 1\.000/);
+ assert.match(elements.budgetCashNoVatTotal.innerText,/1\.000,00 ₺ \(1 iş\)/);
+ run(`editJob(${JSON.stringify(cashJobId)})`);
+ assert.equal(elements.jobPriceMode.value,'cash_no_vat');
+ assert.equal(elements.price.value,'1000');
+ elements.price.value='1200';
+ elements.cashReceivedTRY.value='1200';
+ await run('saveJob()');
+ assert.equal(data.toks_jobs[cashJobId].price,'1200.00 ₺ (KDV Yok)');
+ run('switchTab("budget"); switchBudgetBusiness("KAYATAR")');
+ assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 1\.200/);
+ assert.match(elements.budgetCashNoVatTotal.innerText,/1\.200,00 ₺ \(1 iş\)/);
+ run(`editJob(${JSON.stringify(cashJobId)})`);
+ elements.jobPriceMode.value='vat';
+ elements.price.value='1000';
+ await run('saveJob()');
+ assert.equal(data.toks_jobs[cashJobId].price,'1200.00 ₺ (KDV Dahil)');
+ assert.equal(data.toks_jobs[cashJobId].priceMode,'vat');
+ assert.equal(Object.values(data.toks_jobs[cashJobId].priceModeHistory)[0].from,'cash_no_vat');
+ run('switchTab("budget"); switchBudgetBusiness("KAYATAR")');
+ assert.match(elements.budgetCashNoVatTotal.innerText,/0,00 ₺ \(0 iş\)/);
+ assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 1\.200/);
  assert.deepEqual(alerts,[]);
- console.log('PASS: Panama repair pricing, measured patches, budgets, quotes, stock, lookup, receipt calculator, trash');
+ console.log('PASS: cash jobs without VAT, Panama repair pricing, measured patches, budgets, quotes, stock, lookup, receipt calculator, trash');
 })().catch(e=>{console.error(e);process.exitCode=1});

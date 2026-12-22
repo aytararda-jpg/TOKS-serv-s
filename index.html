@@ -228,7 +228,7 @@
       <div class="input-row">
         <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="30" id="receipt" placeholder="FİŞ NO (Örn: 350052)">
         <div id="priceContainer" style="display: flex; width: 50%; gap: 5px;">
-          <input type="text" inputmode="decimal" id="price" placeholder="FİYAT (KDV HARİÇ)" style="width: 100%;">
+          <input type="text" inputmode="decimal" id="price" placeholder="FİYAT (KDV HARİÇ)" aria-label="İş fiyatı" style="width: 100%;">
           <select id="currency" style="width: 70px; padding: 10px; background: #0f172a; color: #fff; border: 1px solid var(--border); border-radius: 4px; outline: none;">
             <option value="TRY">₺</option>
             <option value="EUR">€</option>
@@ -243,7 +243,13 @@
           <input type="text" inputmode="decimal" id="cashReceivedTRY" placeholder="ÖRN. 1000,50">
         </label>
       </div>
-      <div class="form-note">Nakit tutarı, iş fiyatından ayrı kaydedilir ve seçilen tarafın bütçesinde ayrıca görünür.</div>
+      <div class="input-row">
+        <label class="field-label" style="flex:1;">FİYAT TÜRÜ
+          <select id="jobPriceMode" aria-label="İş fiyatının KDV durumu"><option value="vat">KDV %20 UYGULA</option><option value="cash_no_vat">NAKİT İŞ / KDV YOK</option></select>
+        </label>
+      </div>
+      <div class="form-note" id="jobPriceModeNote">Girilen fiyata %20 KDV eklenir.</div>
+      <div class="form-note">Alınan nakit, tahsil edilen gerçek tutardır. Seçilen tarafın bütçesinde ayrıca görünür; iş toplamına ikinci kez eklenmez.</div>
       <input type="text" id="task" list="taskList" placeholder="YAPILACAK İŞLEMİ SEÇ VEYA YAZ">
       <datalist id="taskList">
         <option value="BRANDA YAMA">
@@ -506,6 +512,7 @@
       <div class="budget-title">FİRMA CARİ DAĞILIMI (ARŞİVLENEN İŞLER)</div>
       <div id="firmBalances"></div>
       <div class="budget-total" id="grandTotal">TOPLAM: 0 ₺</div>
+      <div class="form-note" id="budgetCashNoVatTotal">KDV'siz nakit işler: 0,00 ₺ (0 iş); tamamlanan iş toplamına dahildir.</div>
       <div class="budget-warn" id="budgetWarn"></div>
     </div>
 
@@ -652,6 +659,18 @@
       return record && record.business === 'KAYATAR' ? 'KAYATAR' : 'TOKS';
     }
 
+    function jobPriceModeFor(job) {
+      return job && job.priceMode === 'cash_no_vat' ? 'cash_no_vat' : 'vat';
+    }
+
+    function updateJobPriceMode() {
+      const cashNoVat = document.getElementById('jobPriceMode').value === 'cash_no_vat';
+      document.getElementById('price').placeholder = cashNoVat ? 'NAKİT İŞ TUTARI (KDV YOK)' : 'FİYAT (KDV HARİÇ)';
+      document.getElementById('jobPriceModeNote').textContent = cashNoVat
+        ? 'Girilen fiyat işin toplamıdır; KDV eklenmez. Tahsil edilen nakdi ayrıca gir.'
+        : 'Girilen fiyata %20 KDV eklenir.';
+    }
+
     function businessBadge(record, noun = 'İŞİ') {
       const business = businessFor(record);
       return `<div class="business-badge ${business === 'KAYATAR' ? 'kayatar' : ''}">${business} ${noun}</div>`;
@@ -665,19 +684,19 @@
     function jobAccountingHistoryMarkup(job) {
       const entries = [
         ...Object.values(job.businessHistory || {}).map(entry => ({ ...entry, text: `${entry.from || 'TOKS'} → ${entry.to || 'TOKS'}` })),
-        ...Object.values(job.cashHistory || {}).map(entry => ({ ...entry, text: `Nakit: ${money(entry.from || 0, 'TRY')} → ${money(entry.to || 0, 'TRY')}` }))
+        ...Object.values(job.cashHistory || {}).map(entry => ({ ...entry, text: `Nakit: ${money(entry.from || 0, 'TRY')} → ${money(entry.to || 0, 'TRY')}` })),
+        ...Object.values(job.priceModeHistory || {}).map(entry => ({ ...entry, text: `Fiyat türü: ${entry.from === 'cash_no_vat' ? 'Nakit / KDV yok' : 'KDV %20'} → ${entry.to === 'cash_no_vat' ? 'Nakit / KDV yok' : 'KDV %20'}` }))
       ].sort((a,b) => Number(b.at || 0) - Number(a.at || 0));
-      return entries.length ? `<details class="form-note"><summary>Taraf ve nakit değişiklikleri (${entries.length})</summary>${entries.slice(0,10).map(entry => `<div>${esc(showMoment(entry.at))}: ${esc(entry.text)}</div>`).join('')}</details>` : '';
+      return entries.length ? `<details class="form-note"><summary>Taraf, nakit ve fiyat türü değişiklikleri (${entries.length})</summary>${entries.slice(0,10).map(entry => `<div>${esc(showMoment(entry.at))}: ${esc(entry.text)}</div>`).join('')}</details>` : '';
     }
 
-    // KDV HARIC taban fiyat. Kaynak dogrudan saklanan basePrice'tir; boylece
-    // duzenle-kaydet dongusu tutari kaydirmaz. basePrice'i olmayan eski
-    // kayitlarda KDV dahil tutardan turetilir (tam sayiya DEGIL, 2 haneye).
+    // Kaynak dogrudan saklanan basePrice'tir; duzenle-kaydet dongusu tutari kaydirmaz.
+    // Eski KDV'li kayitlarda, basePrice yoksa KDV dahil tutardan turetilir.
     function jobBasePrice(job) {
       if (job && typeof job.basePrice === 'number' && isFinite(job.basePrice)) return job.basePrice;
       const p = parseFloat(String((job && job.price) || ''));
       if (!isFinite(p)) return '';
-      return Number((p / 1.2).toFixed(2));
+      return jobPriceModeFor(job) === 'cash_no_vat' ? p : Number((p / 1.2).toFixed(2));
     }
 
     // --- SAAT ---
@@ -1191,6 +1210,8 @@
       let grandTotal = 0;
       let cashTotal = 0;
       let cashCount = 0;
+      let cashNoVatTotal = 0;
+      let cashNoVatCount = 0;
       let skippedNoRate = 0;
 
       jobs.forEach(job => {
@@ -1212,6 +1233,7 @@
           let firm = job.firm || "BİLİNMEYEN FİRMA";
           companyTotals[firm] = (companyTotals[firm] || 0) + amount;
           grandTotal += amount;
+          if (jobPriceModeFor(job) === 'cash_no_vat') { cashNoVatTotal += amount; cashNoVatCount++; }
 
           let fDate = (job.history && job.history.finished !== '-') ? job.history.finished : job.time;
           if (fDate) {
@@ -1230,6 +1252,7 @@
       }
       document.getElementById('firmBalances').innerHTML = rows.join('');
       document.getElementById('grandTotal').innerText = `${budgetBusiness} TAMAMLANAN İŞ TOPLAMI: ${Math.round(grandTotal).toLocaleString('tr-TR')} ₺`;
+      document.getElementById('budgetCashNoVatTotal').innerText = `KDV'siz nakit işler: ${money(cashNoVatTotal, 'TRY')} (${cashNoVatCount} iş); tamamlanan iş toplamına dahildir.`;
       document.getElementById('budgetCashTitle').innerText = `${budgetBusiness} NAKİT TAHSİLATI`;
       document.getElementById('budgetCashTotal').innerText = money(cashTotal, 'TRY');
       document.getElementById('budgetCashCount').innerText = cashCount ? `${cashCount} işte nakit tutarı kaydedildi.` : 'Nakit kaydı yok.';
@@ -1479,7 +1502,7 @@
       const job = {
         plate: quote.plate, firm: quote.firm, receipt: '-', task: quote.task,
         price: total.toFixed(2) + (quote.currency === 'EUR' ? ' € (KDV Dahil)' : ' ₺ (KDV Dahil)'),
-        basePrice: quote.basePrice, currency: quote.currency, business: businessFor(quote), cashReceivedTRY: null, status: 0,
+        basePrice: quote.basePrice, currency: quote.currency, business: businessFor(quote), priceMode: 'vat', cashReceivedTRY: null, status: 0,
         materials: defaultMaterialsForTask(quote.task),
         laborTimeMs: 0, lastStartTimeMs: null, sourceQuoteId: id,
         history: { waiting: currentTime, inProgress: '-', finished: '-' }
@@ -2521,6 +2544,8 @@
       document.getElementById('currency').value = jobCurrency(job);
       document.getElementById('price').value = job.price ? String(jobBasePrice(job)) : '';
       document.getElementById('jobBusiness').value = businessFor(job);
+      document.getElementById('jobPriceMode').value = jobPriceModeFor(job);
+      updateJobPriceMode();
       document.getElementById('cashReceivedTRY').value = cashAmountTRY(job) ? cashAmountTRY(job).toLocaleString('tr-TR', { useGrouping: false, maximumFractionDigits: 2 }) : '';
       document.getElementById('task').value = job.task || '';
 
@@ -2534,6 +2559,7 @@
       document.getElementById('plate').value = ''; document.getElementById('firm').value = '';
       document.getElementById('receipt').value = ''; document.getElementById('price').value = '';
       document.getElementById('jobBusiness').value = 'TOKS'; document.getElementById('cashReceivedTRY').value = '';
+      document.getElementById('jobPriceMode').value = 'vat'; updateJobPriceMode();
       document.getElementById('task').value = '';
       document.getElementById('saveBtn').innerText = "SİSTEME KAYDET";
       document.getElementById('saveBtn').style.background = "var(--toks-yellow)";
@@ -2550,11 +2576,13 @@
       const rawPrice = String(document.getElementById('price').value || '');
       const curr = document.getElementById('currency').value;
       const business = document.getElementById('jobBusiness').value;
+      const priceMode = document.getElementById('jobPriceMode').value;
       const cashText = String(document.getElementById('cashReceivedTRY').value || '').trim();
       const cashReceivedTRY = cashText ? parseCashInput(cashText) : null;
 
       if (!plate || !task) { alert("Plaka ve İşlem boş bırakılamaz!"); return; }
       if (!['TOKS','KAYATAR'].includes(business)) { alert('İşin ait olduğu tarafı seçin.'); return; }
+      if (!['vat','cash_no_vat'].includes(priceMode)) { alert('Fiyat türünü seçin.'); return; }
       if (cashText && (!Number.isFinite(cashReceivedTRY) || cashReceivedTRY <= 0 || cashReceivedTRY > 1000000000 || Math.abs(cashReceivedTRY - Math.round(cashReceivedTRY * 100) / 100) > 0.000001)) {
         alert('Alınan nakit için geçerli TL tutarı girin.'); return;
       }
@@ -2564,8 +2592,8 @@
       if (rawPrice.trim() !== '') {
         basePrice = parseDecimalInput(rawPrice);
         if (!Number.isFinite(basePrice) || basePrice < 0) { alert('Geçerli bir fiyat girin.'); return; }
-        const withVat = (basePrice * 1.2).toFixed(2);
-        finalPrice = withVat + (curr === 'EUR' ? " € (KDV Dahil)" : " ₺ (KDV Dahil)");
+        const total = priceMode === 'cash_no_vat' ? basePrice : basePrice * 1.2;
+        finalPrice = total.toFixed(2) + (curr === 'EUR' ? ' €' : ' ₺') + (priceMode === 'cash_no_vat' ? ' (KDV Yok)' : ' (KDV Dahil)');
       }
 
       const button = document.getElementById('saveBtn');
@@ -2577,7 +2605,7 @@
           const materials = Object.prototype.hasOwnProperty.call(existing, 'materials') ? existing.materials
             : !existing.materialsBookedAt && existing.status !== 2 && existing.status !== 3 ? defaultMaterialsForTask(task) : {};
           // Sadece bu kaydın ilgili alanları yazılır; diğer kayıtlara dokunulmaz.
-          const updates = { plate, firm, receipt, task, price: finalPrice, basePrice, currency: curr, materials, business, cashReceivedTRY };
+          const updates = { plate, firm, receipt, task, price: finalPrice, basePrice, currency: curr, materials, business, priceMode, cashReceivedTRY };
           if (businessFor(existing) !== business) {
             const key = db.child(editingId).child('businessHistory').push().key;
             updates['businessHistory/' + key] = { from: businessFor(existing), to: business, at: Date.now() };
@@ -2586,11 +2614,15 @@
             const key = db.child(editingId).child('cashHistory').push().key;
             updates['cashHistory/' + key] = { from: cashAmountTRY(existing), to: cashReceivedTRY || 0, at: Date.now() };
           }
+          if (jobPriceModeFor(existing) !== priceMode) {
+            const key = db.child(editingId).child('priceModeHistory').push().key;
+            updates['priceModeHistory/' + key] = { from: jobPriceModeFor(existing), to: priceMode, at: Date.now() };
+          }
           await db.child(editingId).update(updates);
         } else {
           const currentTime = new Date().toLocaleString('tr-TR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
           await db.push({
-            plate, firm, receipt, task, price: finalPrice, basePrice, currency: curr, business, cashReceivedTRY, status: 0,
+            plate, firm, receipt, task, price: finalPrice, basePrice, currency: curr, business, priceMode, cashReceivedTRY, status: 0,
             materials: defaultMaterialsForTask(task),
             laborTimeMs: 0, lastStartTimeMs: null,
             history: { waiting: currentTime, inProgress: '-', finished: '-' }
@@ -2974,6 +3006,7 @@
 
     document.getElementById('saveBtn').addEventListener('click', saveJob);
     document.getElementById('cancelBtn').addEventListener('click', cancelEdit);
+    document.getElementById('jobPriceMode').addEventListener('change', updateJobPriceMode);
     document.getElementById('modalBackBtn').addEventListener('click', closeModal);
     document.getElementById('logoutBtn').addEventListener('click', doLogout);
 
