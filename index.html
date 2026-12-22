@@ -193,6 +193,8 @@
         <input type="password" id="loginPass" placeholder="Şifre" autocomplete="current-password">
         <div class="login-error" id="loginError"></div>
         <button class="btn" id="loginBtn">GİRİŞ YAP</button>
+        <button class="lock-btn" id="resetPasswordBtn" type="button" style="width:100%; margin-top:10px; padding:10px;">ŞİFREMİ UNUTTUM</button>
+        <div class="form-note" id="resetMessage" role="status" style="margin-top:8px;"></div>
       </div>
     </div>
   </div>
@@ -857,10 +859,32 @@
       const pass  = document.getElementById('loginPass').value;
       const errEl = document.getElementById('loginError');
       errEl.textContent = '';
+      document.getElementById('resetMessage').textContent = '';
       if (!email || !pass) { errEl.textContent = 'E-posta ve şifre gerekli.'; return; }
       // Hata kodu gösterilmez: hangi e-postanın kayıtlı olduğunu sızdırmamak için.
       firebase.auth().signInWithEmailAndPassword(email, pass)
         .catch(() => { errEl.textContent = 'Giriş başarısız. Bilgileri kontrol edin.'; });
+    }
+
+    async function sendPasswordReset() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const message = document.getElementById('resetMessage');
+      const button = document.getElementById('resetPasswordBtn');
+      document.getElementById('loginError').textContent = '';
+      message.textContent = '';
+      if (!email) { message.textContent = 'Önce giriş e-posta adresini yaz.'; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message.textContent = 'Geçerli bir e-posta adresi yaz.'; return; }
+      button.disabled = true;
+      try {
+        await firebase.auth().sendPasswordResetEmail(email);
+        message.textContent = 'Bu adrese kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
+      } catch (error) {
+        if (error && error.code === 'auth/user-not-found')
+          message.textContent = 'Bu adrese kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
+        else if (error && error.code === 'auth/invalid-email')
+          message.textContent = 'Geçerli bir e-posta adresi yaz.';
+        else message.textContent = 'Sıfırlama e-postası gönderilemedi. Bağlantını kontrol edip tekrar dene.';
+      } finally { button.disabled = false; }
     }
 
     function doLogout() {
@@ -3013,6 +3037,7 @@
     document.getElementById('plate').addEventListener('input', function () { this.value = this.value.toUpperCase(); });
 
     document.getElementById('loginBtn').addEventListener('click', doLogin);
+    document.getElementById('resetPasswordBtn').addEventListener('click', sendPasswordReset);
     document.getElementById('loginPass').addEventListener('keyup', e => { if (e.key === 'Enter') doLogin(); });
     document.getElementById('loginEmail').addEventListener('keyup', e => { if (e.key === 'Enter') document.getElementById('loginPass').focus(); });
   </script>

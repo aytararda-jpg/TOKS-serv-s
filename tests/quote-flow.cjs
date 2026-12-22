@@ -15,7 +15,8 @@ function get(path){return path.split('/').filter(Boolean).reduce((x,k)=>x?.[k],d
 function set(path,val){const keys=path.split('/').filter(Boolean);let x=data;for(const key of keys.slice(0,-1)){x[key]??={};x=x[key]}if(val===null)delete x[keys.at(-1)];else x[keys.at(-1)]=val}
 function emit(){for(const [path,arr] of Object.entries(listeners))for(const fn of arr)fn({val:()=>get(path)})}
 class Ref{constructor(path=''){this.path=path}child(key){return new Ref([this.path,key].filter(Boolean).join('/'))}on(type,fn){(listeners[this.path]??=[]).push(fn);fn({val:()=>get(this.path)})}push(value){const key='q'+(++seq);if(value===undefined)return {key};set(this.path+'/'+key,value);emit();return Promise.resolve({key})}update(values){for(const [key,value] of Object.entries(values))set([this.path,key].filter(Boolean).join('/'),value);emit();return Promise.resolve()}remove(){set(this.path,null);emit();return Promise.resolve()}}
-const authInstance={setPersistence:()=>Promise.resolve(),onAuthStateChanged:fn=>fn({uid:'test'}),signInWithEmailAndPassword:()=>Promise.resolve(),signOut:()=>Promise.resolve()};
+const resetRequests=[];
+const authInstance={setPersistence:()=>Promise.resolve(),onAuthStateChanged:fn=>fn({uid:'test'}),signInWithEmailAndPassword:()=>Promise.resolve(),sendPasswordResetEmail:email=>{resetRequests.push(email);return Promise.resolve()},signOut:()=>Promise.resolve()};
 function auth(){return authInstance}auth.Auth={Persistence:{LOCAL:'local'}};
 const alerts=[], confirmations=[]; let savedPdf='', pdfTexts=[], confirmAnswer=true;
 const savedLocal={};
@@ -572,6 +573,22 @@ const run=s=>vm.runInContext(s,context);
  run('switchTab("budget"); switchBudgetBusiness("KAYATAR")');
  assert.match(elements.budgetCashNoVatTotal.innerText,/0,00 ₺ \(0 iş\)/);
  assert.match(elements.grandTotal.innerText,/KAYATAR TAMAMLANAN İŞ TOPLAMI: 1\.200/);
+ elements.loginEmail.value='';
+ await run('sendPasswordReset()');
+ assert.match(elements.resetMessage.textContent,/Önce giriş e-posta adresini yaz/);
+ assert.equal(resetRequests.length,0);
+ elements.loginEmail.value='geçersiz';
+ await run('sendPasswordReset()');
+ assert.match(elements.resetMessage.textContent,/Geçerli bir e-posta/);
+ assert.equal(resetRequests.length,0);
+ elements.loginEmail.value='  personel@example.com  ';
+ await run('sendPasswordReset()');
+ assert.deepEqual(resetRequests,['personel@example.com']);
+ assert.match(elements.resetMessage.textContent,/Gelen kutunu ve spam klasörünü kontrol et/);
+ assert.equal(elements.resetPasswordBtn.disabled,false);
+ authInstance.sendPasswordResetEmail=()=>Promise.reject({code:'auth/user-not-found'});
+ await run('sendPasswordReset()');
+ assert.match(elements.resetMessage.textContent,/Bu adrese kayıtlı bir hesap varsa/);
  assert.deepEqual(alerts,[]);
- console.log('PASS: cash jobs without VAT, Panama repair pricing, measured patches, budgets, quotes, stock, lookup, receipt calculator, trash');
+ console.log('PASS: password reset, cash jobs without VAT, Panama repair pricing, measured patches, budgets, quotes, stock, lookup, receipt calculator, trash');
 })().catch(e=>{console.error(e);process.exitCode=1});
