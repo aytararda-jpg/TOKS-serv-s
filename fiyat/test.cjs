@@ -10,13 +10,13 @@ const elements = Object.fromEntries(ids.map(id => [id, {
   addEventListener() {}, focus() {},
 }]));
 const document = { getElementById: id => elements[id], querySelectorAll: () => [] };
-const auth = () => ({setPersistence: () => Promise.resolve(), onAuthStateChanged() {}});
-auth.Auth = {Persistence: {LOCAL: 'local'}};
-const firebase = {initializeApp() {}, auth};
+const firebase = {initializeApp() {}};
 const localStorage = {getItem: () => null, setItem() {}};
-const context = vm.createContext({document, firebase, localStorage, console, setTimeout, Date, Intl});
+const context = vm.createContext({document, window: {firebase}, firebase, localStorage, console, setTimeout, Date, Intl});
 vm.runInContext(script, context);
 const run = code => vm.runInContext(code, context);
+assert.doesNotMatch(html, /id="login"|firebase-auth\.js|id="signIn"/);
+assert.match(elements.catalog.innerHTML, /Edscha ALÜ\. RAY/);
 assert.equal(run('CATALOG.length'), 244);
 assert.equal(run('CATALOG.filter(x=>x.price!==null).length'), 224);
 assert.equal(run('CATALOG.find(x=>x.id==="xlsm_16").currency'), 'USD');

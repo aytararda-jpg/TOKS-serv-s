@@ -40,8 +40,11 @@ const run=s=>vm.runInContext(s,context);
  assert.equal(firebaseRules['.read'],false);
  assert.equal(firebaseRules.toks_inventory['$materialId']['.write'],firebaseRules.toks_jobs['$jobId']['.write']);
  assert.equal(firebaseRules.toks_settings.panamaRepair['.write'],firebaseRules.toks_jobs['$jobId']['.write']);
- for(const node of ['toks_trailer_models','toks_trailer_measurements','toks_branda_prices','toks_branda_quotes'])
+ for(const node of ['toks_trailer_models','toks_trailer_measurements','toks_branda_quotes'])
    assert.equal(firebaseRules[node]['.read'],firebaseRules.toks_jobs['.read']);
+ assert.equal(firebaseRules.toks_branda_prices['.read'],true);
+ assert.equal(firebaseRules.toks_settings.panamaRepair['.read'],true);
+ assert.equal(firebaseRules.toks_inventory['.read'],firebaseRules.toks_jobs['.read']);
  const brandaInput={operation:'complete',system:'buckle',buckleMode:'all',hookMode:'all',rightLength:'13.60',rightHeight:'2.15',leftLength:'13.60',leftHeight:'2.15',rightBuckles:'26',leftBuckles:'26',rightHooks:'26',leftHooks:'26',allowance:'0',discountPercent:'0',discountFixed:'0',vat:'20',rate:'50'};
  const brandaPrice=run(`calculateBrandaQuote(${JSON.stringify(brandaInput)},BRANDA_TARIFF_DEFAULTS)`);
  assert.equal(brandaPrice.ok,true);

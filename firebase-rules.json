@@ -75,7 +75,7 @@
       }
     },
     "toks_branda_prices": {
-      ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
+      ".read": true,
       "$priceKey": {
         ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
@@ -94,6 +94,7 @@
     "toks_settings": {
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === true",
       "panamaRepair": {
+        ".read": true,
         ".write": "auth != null && root.child('staff').child(auth.uid).val() === true",
         ".validate": "newData.hasChildren(['extraSaleEurPerM2','updatedAt'])",
         "extraSaleEurPerM2": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000" },

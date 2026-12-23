@@ -9,7 +9,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 SOURCE = Path(sys.argv[1])
-TEMPLATE = Path(__file__).with_name('template.html')
+TEMPLATE = Path(__file__).with_name('template.tpl')
 OUTPUT = Path(__file__).with_name('index.html')
 
 
