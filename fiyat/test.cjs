@@ -11,12 +11,31 @@ const elements = Object.fromEntries(ids.map(id => [id, {
 }]));
 const document = { getElementById: id => elements[id], querySelectorAll: () => [] };
 const firebase = {initializeApp() {}};
-const localStorage = {getItem: () => null, setItem() {}};
-const context = vm.createContext({document, window: {firebase}, firebase, localStorage, console, setTimeout, Date, Intl});
+const saved = {};
+const localStorage = {getItem: key => saved[key] ?? null, setItem: (key,value) => {saved[key]=value;}};
+const calls = [];
+const fetch = async url => {
+  calls.push(url);
+  const historical = url.includes('/2026-12-20?');
+  return {ok:true,json:async()=>historical
+    ? {date:'2026-12-18',rates:{TRY:55.0372,USD:1.0704}}
+    : {date:'2026-12-22',rates:{TRY:55.0132,USD:1.069}}};
+};
+const context = vm.createContext({document, window: {firebase}, firebase, localStorage, fetch, AbortController, console, setTimeout, clearTimeout, Date, Intl});
 vm.runInContext(script, context);
 const run = code => vm.runInContext(code, context);
+(async()=>{
 assert.doesNotMatch(html, /id="login"|firebase-auth\.js|id="signIn"/);
 assert.match(elements.catalog.innerHTML, /Edscha ALÜ\. RAY/);
+await run('loadExchangeRates()');
+assert.equal(elements.eurRate.value,'55,0132');
+assert.equal(elements.usdRate.value,'51,4623');
+assert.match(elements.rateMeta.textContent,/22\.12\.2026 tarihli/);
+elements.rateDate.value='2026-12-20';
+await run('loadExchangeRates()');
+assert.equal(elements.eurRate.value,'55,0372');
+assert.match(elements.rateMeta.textContent,/18\.12\.2026 tarihli/);
+assert.ok(calls.some(url=>url.includes('/2026-12-20?')));
 assert.equal(run('CATALOG.length'), 244);
 assert.equal(run('CATALOG.filter(x=>x.price!==null).length'), 224);
 assert.equal(run('CATALOG.find(x=>x.id==="xlsm_16").currency'), 'USD');
@@ -51,4 +70,5 @@ assert.match(elements.dorseTotal.innerHTML, /49\.331,51 ₺/);
 elements.dorseSystem.value = 'none';
 run('renderDorse()');
 assert.match(elements.dorseTotal.innerHTML, /567,26 €/);
-console.log('TOKS FİYAT catalog and calculators passed');
+console.log('TOKS FİYAT catalog, automatic rates and calculators passed');
+})().catch(error=>{console.error(error);process.exitCode=1;});

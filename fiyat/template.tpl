@@ -19,7 +19,7 @@
   <header class="top"><div class="brand"><div class="badge-logo">TOKS<span>›</span></div><div class="brand-title">TOKS FİYAT<small>SATIŞ & HESAPLAMA</small></div></div><div class="top-actions"><a class="subtle-link" href="https://aytararda-jpg.github.io/TOKS-serv-s/">TOKS SERVİS</a></div></header>
   <main class="wrap" id="app">
     <div class="hero"><div><div class="eyebrow">TOKS · FİYAT MERKEZİ</div><h1>Fiyatı bul, hesabı gör.</h1><p>Satış listesindeki kalemler, branda yama ve dorse ön fiyatı tek yerde.</p></div><div class="source">Kaynak: Satış Fiyatları · 27.02.2026<br><span id="dataStatus">Ortak tarifeler yükleniyor…</span></div></div>
-    <div class="ratebar"><div><label for="rateDate">HESAP TARİHİ</label><input id="rateDate" type="date"></div><div><label for="eurRate">1 EURO KAÇ TL?</label><input id="eurRate" type="text" inputmode="decimal" placeholder="ÖRN. 55,50"></div><div><label for="usdRate">1 DOLAR KAÇ TL?</label><input id="usdRate" type="text" inputmode="decimal" placeholder="İSTEĞE BAĞLI"></div><button class="ghost" type="button" id="clearRates">KURU TEMİZLE</button><div class="hint">Kuru sen girersin. TL karşılığı bu tarihte girdiğin kura göre hesaplanır; canlı kur veya fiş toplamı değildir.</div></div>
+    <div class="ratebar"><div><label for="rateDate">HESAP TARİHİ</label><input id="rateDate" type="date"></div><div><label for="eurRate">EURO KURU · OTOMATİK</label><input id="eurRate" type="text" inputmode="decimal" placeholder="KUR ALINIYOR…"></div><div><label for="usdRate">DOLAR KURU · OTOMATİK</label><input id="usdRate" type="text" inputmode="decimal" placeholder="KUR ALINIYOR…"></div><button class="ghost" type="button" id="clearRates">KURU YENİLE</button><div class="hint" id="rateMeta" role="status">Seçilen tarihin kuru alınıyor…</div><div class="hint">Günlük referans kuru otomatik gelir. Gerekirse değeri elle değiştirebilirsin. Kaynak: <a href="https://frankfurter.dev/tr/v1/" target="_blank" rel="noopener noreferrer" style="color:var(--yellow);text-decoration:underline">Frankfurter</a>.</div></div>
     <nav class="tabs" aria-label="Fiyat bölümleri"><button class="tab active" data-tab="prices">MALZEME FİYATLARI</button><button class="tab" data-tab="basket">ADETLİ HESAP <span id="cartCount">0</span></button><button class="tab" data-tab="patch">BRANDA YAMA</button><button class="tab" data-tab="dorse">DORSE BRANDA</button></nav>
     <section class="section active" id="section-prices"><div class="panel"><h2>Satış fiyat listesi</h2><p class="hint">İsme göre ara. Birim fiyatı gör; istersen adedi hesaba ekle.</p><div class="toolbar"><input id="search" type="search" placeholder="Makara, toka, baba rayı…" autocomplete="off"><select id="category"><option value="">TÜM GRUPLAR</option></select><select id="currency"><option value="">TÜM PARA BİRİMLERİ</option><option value="EUR">EURO</option><option value="USD">DOLAR</option><option value="TRY">TL</option><option value="missing">FİYATI YOK</option></select></div><div class="count" id="resultCount"></div><div class="catalog" id="catalog"></div></div></section>
     <section class="section" id="section-basket"><div class="panel"><h2>Adetli hesap</h2><p class="hint">Malzeme listesinden seçtiğin kalemler burada toplanır. Bu alan fişe veya bütçeye otomatik yazmaz.</p><div id="cartRows"></div><div id="cartTotals"></div><div class="data-status">Hesap bu cihazda saklanır. İstersen kalemleri silebilirsin.</div></div></section>
@@ -41,17 +41,53 @@
     const storeGet = (key, fallback) => {try {return localStorage.getItem(key) ?? fallback;} catch{return fallback;}};
     const storeSet = (key,value) => {try {localStorage.setItem(key,value);} catch{}};
     const storageKey = 'toks_fiyat_v1_';
+    const todayISO = () => {const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+    const showDate = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('.') : iso;
+    const fmtRate = value => Number(value).toLocaleString('tr-TR',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:4});
+    let rateRequestId=0, rateSourceLabel='', rateManual={eur:false,usd:false};
     const config={apiKey:'AIzaSyBdJ2_Vs53h9dJq_KJciNPWix6OFvOZR5Y',authDomain:'toks-servis.firebaseapp.com',databaseURL:'https://toks-servis-default-rtdb.firebaseio.com',projectId:'toks-servis',storageBucket:'toks-servis.firebasestorage.app',messagingSenderId:'686093119969',appId:'1:686093119969:web:9c48f375479f65822062a0'};
     let tariffs={panama:9.70,roof:420,buckle:5.50,hook:4.55}, extraRate=54;
     let cart=[]; try {const saved=JSON.parse(storeGet(storageKey+'cart','[]')); if(Array.isArray(saved))cart=saved.filter(x=>CATALOG.some(y=>y.id===x.id)&&Number.isFinite(x.qty)&&x.qty>0);}catch{}
-    const savedDate=storeGet(storageKey+'date',''); $('rateDate').value=savedDate||new Date().toLocaleDateString('en-CA');
-    $('eurRate').value=storeGet(storageKey+'eur',''); $('usdRate').value=storeGet(storageKey+'usd','');
+    $('rateDate').value=todayISO();
+    $('eurRate').value=''; $('usdRate').value='';
     const categoryList=[...new Set(CATALOG.map(x=>x.category))];
     $('category').innerHTML='<option value="">TÜM GRUPLAR</option>'+categoryList.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
     const priceOf=item=>{if(item.id==='xlsm_227'&&Number.isFinite(Number(tariffs.panama))&&Number(tariffs.panama)>0)return {price:Number(tariffs.panama),currency:'EUR',source:'ORTAK BRANDA TARİFESİ'}; return {price:item.price,currency:item.currency,source:'SATIŞ LİSTESİ'};};
     const rateFor=c=>c==='EUR'?num($('eurRate').value):c==='USD'?num($('usdRate').value):1;
     const toTry=(amount,c)=>{const r=rateFor(c);return Number.isFinite(r)&&r>0?amount*r:null;};
     const validQty=value=>{const n=num(value);return Number.isFinite(n)&&n>0&&n<=100000?n:null;};
+    function showRateMeta(){const changed=[rateManual.eur?'Euro':'',rateManual.usd?'Dolar':''].filter(Boolean);$('rateMeta').textContent=rateSourceLabel+(changed.length?` · ${changed.join(' ve ')} kuru elle değiştirildi.`:'');}
+    function setAutoRates(tryPerEuro,usdPerEuro,sourceDate){
+      if(!rateManual.eur)$('eurRate').value=fmtRate(tryPerEuro);
+      if(!rateManual.usd)$('usdRate').value=fmtRate(tryPerEuro/usdPerEuro);
+      rateSourceLabel=`${showDate($('rateDate').value)} için ${showDate(sourceDate)} tarihli günlük referans kuru. 1 € = ${fmtRate(tryPerEuro)} ₺; 1 $ = ${fmtRate(tryPerEuro/usdPerEuro)} ₺.`;
+      showRateMeta();renderAll();
+    }
+    async function loadExchangeRates(){
+      const selected=$('rateDate').value,requestId=++rateRequestId;
+      rateManual={eur:false,usd:false};$('eurRate').value='';$('usdRate').value='';
+      rateSourceLabel='Seçilen tarihin kuru alınıyor…';showRateMeta();renderAll();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(selected)||selected>todayISO()){rateSourceLabel='Gelecek tarih için yayımlanmış kur yok. Tarihi değiştir veya kuru elle gir.';showRateMeta();return;}
+      let cached=null;try{cached=JSON.parse(storeGet(storageKey+'rates_'+selected,'null'));}catch{}
+      const valid=record=>record&&/^\d{4}-\d{2}-\d{2}$/.test(record.date)&&record.date<=selected&&Number(record.tryPerEuro)>0&&Number(record.usdPerEuro)>0;
+      if(valid(cached)){setAutoRates(cached.tryPerEuro,cached.usdPerEuro,cached.date);rateSourceLabel+=' Kaydedilmiş kur; güncelleniyor…';showRateMeta();}
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+      try{
+        const url=`https://api.frankfurter.dev/v1/${selected===todayISO()?'latest':selected}?base=EUR&symbols=TRY,USD`;
+        const response=await fetch(url,{signal:controller.signal,cache:'no-store'});
+        if(!response.ok)throw new Error('Kur servisi yanıt vermedi');
+        const data=await response.json();
+        const tryPerEuro=Number(data?.rates?.TRY),usdPerEuro=Number(data?.rates?.USD);
+        if(!valid({date:data?.date,tryPerEuro,usdPerEuro}))throw new Error('Geçerli kur bulunamadı');
+        if(requestId!==rateRequestId)return;
+        setAutoRates(tryPerEuro,usdPerEuro,data.date);
+        storeSet(storageKey+'rates_'+selected,JSON.stringify({date:data.date,tryPerEuro,usdPerEuro}));
+      }catch{
+        if(requestId!==rateRequestId)return;
+        rateSourceLabel=valid(cached)?`Yeni kur alınamadı. ${showDate(cached.date)} tarihli kayıtlı kur gösteriliyor.`:'Otomatik kur alınamadı. İnternet bağlantısını kontrol et veya kuru elle gir.';
+        showRateMeta();
+      }finally{clearTimeout(timer);}
+    }
     function renderCatalog(){
       const term=$('search').value.trim().toLocaleLowerCase('tr-TR'),cat=$('category').value,curr=$('currency').value;
       const matches=CATALOG.filter(item=>{const p=priceOf(item);return (!term||item.name.toLocaleLowerCase('tr-TR').includes(term))&&(!cat||item.category===cat)&&(!curr||(curr==='missing'?!p.price:p.currency===curr));});
@@ -97,10 +133,13 @@
     for(const id of ['patchWidth','patchHeight','patchQty','patchManual'])$(id).addEventListener('input',renderPatch);
     for(const id of ['dorseSides','dorseSystem','dorseRoof','dorseVat','dorseLength','dorseHeight','dorseBuckles','dorseHooks'])$(id).addEventListener('input',renderDorse);
     $('dorseModel').addEventListener('change',()=>{if($('dorseModel').value==='tirsan'){$('dorseLength').value='13,60';$('dorseHeight').value='2,15';$('dorseBuckles').value='16';$('dorseHooks').value='16';}else $('dorseDetails').open=true;renderDorse();});
-    for(const [id,key] of [['rateDate','date'],['eurRate','eur'],['usdRate','usd']])$(id).addEventListener('input',()=>{storeSet(storageKey+key,$(id).value);renderAll();});
-    $('clearRates').addEventListener('click',()=>{$('eurRate').value='';$('usdRate').value='';storeSet(storageKey+'eur','');storeSet(storageKey+'usd','');renderAll();});
+    $('rateDate').addEventListener('change',loadExchangeRates);
+    $('eurRate').addEventListener('input',()=>{rateManual.eur=true;showRateMeta();renderAll();});
+    $('usdRate').addEventListener('input',()=>{rateManual.usd=true;showRateMeta();renderAll();});
+    $('clearRates').addEventListener('click',loadExchangeRates);
     function bindData(){const db=firebase.database().ref();for(const [path,handle] of [['toks_branda_prices',value=>tariffs={...tariffs,...(value||{})}],['toks_settings/panamaRepair',value=>{const n=Number(value?.extraSaleEurPerM2);if(n>0)extraRate=n;}]]){const ref=db.child(path);ref.on('value',snap=>{handle(snap.val());$('dataStatus').textContent='Ortak branda tarifeleri bağlı';renderAll();},()=>{$('dataStatus').textContent='Ortak tarife alınamadı; listedeki fiyatlar gösteriliyor.';});}}
     renderAll();
+    loadExchangeRates();
     if(window.firebase?.database){try{firebase.initializeApp(config);bindData();}catch{$('dataStatus').textContent='Ortak tarife alınamadı; listedeki fiyatlar gösteriliyor.';}}
     else $('dataStatus').textContent='Ortak tarife alınamadı; listedeki fiyatlar gösteriliyor.';
   </script>
